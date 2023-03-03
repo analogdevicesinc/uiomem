@@ -1,8 +1,10 @@
 /*
- *  Copyright (C) 2022, Analog Devices, Inc.
- * uiomem.c is updated from devmem2.c, but using the /dev/uio0/1 driver.
- * It is a simple program to read/write from/to any location in lw_h2f
- * bridge in memory range of 0xF900 0000 ~ 0xF9020 0000(Stratix 10/Agilex).
+ *  Copyright (C) 2022~2023, Analog Devices, Inc.
+ * uiomem.c is updated from devmem2.c, but using the /dev/uio0/1/2 drivers.
+ * It is a simple program to read/write from/to locations in memory ranges of:
+ * 0xF900 0000 ~ 0xF920 0000 (uio0: Stratix 10/Agilex).
+ * 0x2000 0000 ~ 0x3000 0000 (uio1: DDR memory, Kerberos/Styx)
+ * 0x9000 0000 ~ 0x9002 0000 (uio2: Ethernet block, samana-on-styx)
  *
  *  Copyright (C) 2000, Jan-Derk Bakker (jdb@lartmaker.nl)
  *
@@ -48,13 +50,16 @@
  
 #define MAP_SIZE 0x04UL /*one time 4 bytes read*/
 #define MAP_MASK (MAP_SIZE - 1)
-#define VERSION "0.4"
+#define VERSION "0.5"
 #define UIO0_BASE      0xF9000000UL
 #define UIO1_BASE      0x20000000UL
+#define UIO2_BASE      0x90000000UL
 #define UIO0_SIZE      0x200000UL
 #define UIO1_SIZE      0x10000000UL
+#define UIO2_SIZE      0x20000UL
 #define UIO0_DRIVER    "/dev/uio0" /*base is 0xF9000000*/
 #define UIO1_DRIVER    "/dev/uio1" /*base is 0x20000000*/
+#define UIO2_DRIVER    "/dev/uio2" /*base is 0x90000000*/
 
 int main(int argc, char **argv) {
     int fd,ret = 0;
@@ -84,6 +89,11 @@ int main(int argc, char **argv) {
         strcpy(driver,UIO1_DRIVER);
         map_size = UIO1_SIZE;
     }
+    else if(target >= UIO2_BASE && target < UIO2_BASE + UIO2_SIZE)
+    {
+        strcpy(driver,UIO2_DRIVER);
+        map_size = UIO2_SIZE;
+    }
     else{
         printf("Error: address 0x%lx is out of range.\n",target); 
         ret= -2; goto exit_app;
@@ -98,7 +108,8 @@ int main(int argc, char **argv) {
     map_mask = map_size - 1;
     printf("driver is: %s, accessing target reg = 0x%lx .\n",driver,target); 
 
-    if(strcmp(driver,UIO0_DRIVER) != 0 && strcmp(driver,UIO1_DRIVER) != 0){
+    if(strcmp(driver,UIO0_DRIVER) != 0 && strcmp(driver,UIO1_DRIVER) != 0
+       && strcmp(driver,UIO2_DRIVER) != 0){
         printf("Error: This driver %s is not supported.\n",driver); 
         ret= -4; goto exit_app;
     }
@@ -135,7 +146,8 @@ exit_app:
     printf("ret =%d.\n\n", ret); 
 
     if(ret < 0){
-        printf("\nUsage styntax:\n ./uiomem hex-address [hex-write-value] \nUsage Example, reading FPGA IP version:\n ./uiomem 0xF914000\n\n"); 
+        printf("\nUsage styntax:\n ./uiomem hex-address [hex-write-value] \
+		\nUsage Example, reading FPGA IP version:\n ./uiomem 0xF914000\n\n"); 
     }
 
     if(munmap((void *)map_base, map_size) == -1) FATAL;
