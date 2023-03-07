@@ -60,6 +60,7 @@
 #define UIO0_DRIVER    "/dev/uio0" /*base is 0xF9000000*/
 #define UIO1_DRIVER    "/dev/uio1" /*base is 0x20000000*/
 #define UIO2_DRIVER    "/dev/uio2" /*base is 0x90000000*/
+#define ADI_CHAR_ARRAY_MAX 256U
 
 int main(int argc, char **argv) {
     int fd,ret = 0;
@@ -68,7 +69,7 @@ int main(int argc, char **argv) {
     unsigned long int target = 0;
     unsigned long int map_mask = 0;
     unsigned long int map_size = 0;
-    char driver[32] = {'\0'};
+    char driver[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
 
     printf("\nuiomem version %s\n",VERSION); 
 
@@ -81,17 +82,17 @@ int main(int argc, char **argv) {
     target = strtoul(argv[1], NULL, 16);
     if(target >= UIO0_BASE && target < UIO0_BASE + UIO0_SIZE)
     {
-        strcpy(driver,UIO0_DRIVER);
+        strncpy(driver,UIO0_DRIVER,ADI_CHAR_ARRAY_MAX);
         map_size = UIO0_SIZE;
     }
     else if(target >= UIO1_BASE && target < UIO1_BASE + UIO1_SIZE)
     {
-        strcpy(driver,UIO1_DRIVER);
+        strncpy(driver,UIO1_DRIVER,ADI_CHAR_ARRAY_MAX);
         map_size = UIO1_SIZE;
     }
     else if(target >= UIO2_BASE && target < UIO2_BASE + UIO2_SIZE)
     {
-        strcpy(driver,UIO2_DRIVER);
+        strncpy(driver,UIO2_DRIVER,ADI_CHAR_ARRAY_MAX);
         map_size = UIO2_SIZE;
     }
     else{
