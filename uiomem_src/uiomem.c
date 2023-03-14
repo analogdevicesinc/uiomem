@@ -50,17 +50,50 @@
  
 #define MAP_SIZE 0x04UL /*one time 4 bytes read*/
 #define MAP_MASK (MAP_SIZE - 1)
-#define VERSION "0.5"
-#define UIO0_BASE      0xF9000000UL
-#define UIO1_BASE      0x20000000UL
-#define UIO2_BASE      0x90000000UL
-#define UIO0_SIZE      0x200000UL
-#define UIO1_SIZE      0x10000000UL
-#define UIO2_SIZE      0x20000UL
-#define UIO0_DRIVER    "/dev/uio0" /*base is 0xF9000000*/
-#define UIO1_DRIVER    "/dev/uio1" /*base is 0x20000000*/
-#define UIO2_DRIVER    "/dev/uio2" /*base is 0x90000000*/
+#define VERSION "0.6"
+#define UIO_DRIVER_PRE "/dev/uio"
+#define UIO_SCLASS_PRE "/sys/class/uio/uio"
+#define UIO_SCLASS_SUF "/maps/map0/"
 #define ADI_CHAR_ARRAY_MAX 256U
+#define ADI_UIO_NUM_MAX 16U
+
+typedef struct uio_info{
+    unsigned long int addr;
+    unsigned long int size;
+}uio_info_t;
+
+/*reading files for uiox' addr/size. Files are in hex format:
+/sys/class/uio/uiox/map/map0/addr
+/sys/class/uio/uiox/map/map0/size
+*/
+static long int uio_read_addr_size(char *uio_i,char *fname){
+    char fpathname[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
+    char first_line[ADI_CHAR_ARRAY_MAX + 1];
+    FILE *fd;
+    long int value;
+
+    if (uio_i == NULL || fname == NULL) {/*invalid argument*/
+        return -1;
+    }
+
+	strncpy(fpathname,UIO_SCLASS_PRE,ADI_CHAR_ARRAY_MAX);
+	strncat(fpathname,uio_i,ADI_CHAR_ARRAY_MAX);
+	strncat(fpathname,UIO_SCLASS_SUF,ADI_CHAR_ARRAY_MAX);
+	strncat(fpathname,fname,ADI_CHAR_ARRAY_MAX);
+
+    fd = fopen (fpathname, "r");
+	if (fd < 0) {/*file open failed*/
+        return -1;
+    }
+
+    fgets (first_line, ADI_CHAR_ARRAY_MAX, fd); 
+    fclose(fd);
+
+	value = strtol(first_line, NULL, 0);
+	printf("%s: 0x%lx\n",fname,value);
+
+    return value;
+}
 
 int main(int argc, char **argv) {
     int fd,ret = 0;
@@ -70,6 +103,10 @@ int main(int argc, char **argv) {
     unsigned long int map_mask = 0;
     unsigned long int map_size = 0;
     char driver[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
+    char uio_i[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
+    uio_info_t uios[ADI_UIO_NUM_MAX];
+    int i = 0,uion_max = -1;
+    long int value = 0;
 
     printf("\nuiomem version %s\n",VERSION); 
 
@@ -79,24 +116,65 @@ int main(int argc, char **argv) {
         ret= -1; goto exit_app;
     }
 
+	do{
+        /* check availability of /dev/uiox */
+        strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
+        sprintf(uio_i, "%d", i);
+        strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
+		fd = open(driver, O_RDONLY);
+		if (fd < 0) {/*no more uios*/
+			break;
+		}
+		close(fd);
+
+		if(i == ADI_UIO_NUM_MAX){
+			printf("Warning:no more than %d uio devices are not supported!",\
+			ADI_UIO_NUM_MAX);
+			break;
+		}
+
+		/*fetch uiox's profile: addr and size*/
+		value = uio_read_addr_size(uio_i, "addr");
+		if(value < 0){
+			printf("Error: Reading uio%s's addr.",uio_i);
+			ret= -1; goto exit_app;
+		}else{
+			uios[i].addr = (unsigned long int)value;
+		}
+
+		value = uio_read_addr_size(uio_i, "size");
+		if(value < 0){
+			printf("Error: Reading uio%s's size.",uio_i);
+			ret= -1; goto exit_app;
+		}else{
+			uios[i].size = (unsigned long int)value;
+		}
+
+		uion_max = i;
+		i++;
+	}while(1);
+
+    if(uion_max < 0)
+    {
+        printf("Error: No uio devices found.\n"); 
+        ret= -1; goto exit_app;
+    }
+
     target = strtoul(argv[1], NULL, 16);
-    if(target >= UIO0_BASE && target < UIO0_BASE + UIO0_SIZE)
-    {
-        strncpy(driver,UIO0_DRIVER,ADI_CHAR_ARRAY_MAX);
-        map_size = UIO0_SIZE;
-    }
-    else if(target >= UIO1_BASE && target < UIO1_BASE + UIO1_SIZE)
-    {
-        strncpy(driver,UIO1_DRIVER,ADI_CHAR_ARRAY_MAX);
-        map_size = UIO1_SIZE;
-    }
-    else if(target >= UIO2_BASE && target < UIO2_BASE + UIO2_SIZE)
-    {
-        strncpy(driver,UIO2_DRIVER,ADI_CHAR_ARRAY_MAX);
-        map_size = UIO2_SIZE;
-    }
-    else{
-        printf("Error: address 0x%lx is out of range.\n",target); 
+	for(i = 0; i <= uion_max; i++){
+        /* check target in range */
+		if(target >= uios[i].addr && target < uios[i].addr + uios[i].size)
+		{
+			strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
+			sprintf(uio_i, "%d", i);
+			strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
+			map_size = uios[i].size;
+			break;
+		}
+	}
+
+    if(map_size == 0){
+        printf("Error: address 0x%lx is out of ranges.\n",target); 
         ret= -2; goto exit_app;
     }
 
@@ -108,12 +186,6 @@ int main(int argc, char **argv) {
 	
     map_mask = map_size - 1;
     printf("driver is: %s, accessing target reg = 0x%lx .\n",driver,target); 
-
-    if(strcmp(driver,UIO0_DRIVER) != 0 && strcmp(driver,UIO1_DRIVER) != 0
-       && strcmp(driver,UIO2_DRIVER) != 0){
-        printf("Error: This driver %s is not supported.\n",driver); 
-        ret= -4; goto exit_app;
-    }
 
     if(argc == 3){
         writeval_l = strtoul(argv[2], NULL, 16);
@@ -143,6 +215,9 @@ int main(int argc, char **argv) {
 
     fflush(stdout);
 
+    if(munmap((void *)map_base, map_size) == -1) FATAL;
+    close(fd);
+
 exit_app:
     printf("ret =%d.\n\n", ret); 
 
@@ -151,8 +226,6 @@ exit_app:
 		\nUsage Example, reading FPGA IP version:\n ./uiomem 0xF914000\n\n"); 
     }
 
-    if(munmap((void *)map_base, map_size) == -1) FATAL;
-    close(fd);
     return ret;
 }
 
