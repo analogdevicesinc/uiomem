@@ -66,31 +66,37 @@ typedef struct uio_info{
 /sys/class/uio/uiox/map/map0/addr
 /sys/class/uio/uiox/map/map0/size
 */
-static long int uio_read_addr_size(char *uio_i,char *fname){
-    char fpathname[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
-    char first_line[ADI_CHAR_ARRAY_MAX + 1];
+static long int uio_read_addr_size(char *uio_i,char *f_name){
+    char f_path_name[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
+    char first_line[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
     FILE *fd;
     long int value;
 
-    if (uio_i == NULL || fname == NULL) {/*invalid argument*/
+    if (uio_i == NULL || f_name == NULL) {/*invalid argument*/
         return -1;
     }
 
-	strncpy(fpathname,UIO_SCLASS_PRE,ADI_CHAR_ARRAY_MAX);
-	strncat(fpathname,uio_i,ADI_CHAR_ARRAY_MAX);
-	strncat(fpathname,UIO_SCLASS_SUF,ADI_CHAR_ARRAY_MAX);
-	strncat(fpathname,fname,ADI_CHAR_ARRAY_MAX);
+    /*parepare full file name with absolute path to f_path_name*/
+	strncpy(f_path_name,UIO_SCLASS_PRE,ADI_CHAR_ARRAY_MAX);
+	strncat(f_path_name,uio_i,ADI_CHAR_ARRAY_MAX);
+	strncat(f_path_name,UIO_SCLASS_SUF,ADI_CHAR_ARRAY_MAX);
+	strncat(f_path_name,f_name,ADI_CHAR_ARRAY_MAX);
 
-    fd = fopen (fpathname, "r");
+    fd = fopen(f_path_name, "r");
 	if (fd < 0) {/*file open failed*/
+        printf("Error: opening %s failed.\n",f_path_name); 
         return -1;
     }
 
-    fgets (first_line, ADI_CHAR_ARRAY_MAX, fd); 
+    if(fgets(first_line, ADI_CHAR_ARRAY_MAX + 1, fd) == NULL){
+        printf("Error: uio%s's %s content is empty or reading failed.\n",\
+        uio_i,f_name); 
+        return -1;
+    } 
     fclose(fd);
 
 	value = strtol(first_line, NULL, 0);
-	printf("%s: 0x%lx\n",fname,value);
+	printf("%s: 0x%lx\n",f_name,value);
 
     return value;
 }
