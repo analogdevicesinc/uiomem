@@ -116,25 +116,24 @@ int main(int argc, char **argv) {
 
     printf("\nuiomem version %s\n",VERSION); 
 
-    if(argc != 2 && argc != 3)
-    {
+    if(argc != 2 && argc != 3){
         printf("Error: uiomem needs 1(rd) or 2(wr) arguments.\n"); 
         ret= -1; goto exit_app;
     }
 
-	do{
+	for(i = 0; i <= ADI_UIO_NUM_MAX; i++){
         /* check availability of /dev/uiox */
         strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
         sprintf(uio_i, "%d", i);
         strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
 		fd = open(driver, O_RDONLY);
-		if (fd < 0) {/*no more uios*/
+		if (fd < 0){/*no more uios*/
 			break;
 		}
 		close(fd);
 
 		if(i == ADI_UIO_NUM_MAX){
-			printf("Warning:no more than %d uio devices are not supported!",\
+			printf("Warning:max %d uio devices are supported!",\
 			ADI_UIO_NUM_MAX);
 			break;
 		}
@@ -157,11 +156,9 @@ int main(int argc, char **argv) {
 		}
 
 		uion_max = i;
-		i++;
-	}while(1);
+	}
 
-    if(uion_max < 0)
-    {
+    if(uion_max < 0){
         printf("Error: No uio devices found.\n"); 
         ret= -1; goto exit_app;
     }
@@ -169,8 +166,7 @@ int main(int argc, char **argv) {
     target = strtoul(argv[1], NULL, 16);
 	for(i = 0; i <= uion_max; i++){
         /* check target in range */
-		if(target >= uios[i].addr && target < uios[i].addr + uios[i].size)
-		{
+		if(target >= uios[i].addr && target < uios[i].addr + uios[i].size){
 			strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
 			sprintf(uio_i, "%d", i);
 			strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
@@ -184,8 +180,7 @@ int main(int argc, char **argv) {
         ret= -2; goto exit_app;
     }
 
-    if(target % 4 != 0)
-    {
+    if(target % 4 != 0){
         printf("Error: address 0x%lx must be u32(4 bytes) aligned.\n",target); 
         ret= -3; goto exit_app;
     }
@@ -202,7 +197,7 @@ int main(int argc, char **argv) {
     printf("%s opened.\n",driver);  
     fflush(stdout);
     
-    /* Map the lw_h2f bridge */
+    /* Map to the uio memory range */
     map_base = (volatile void *)mmap(0, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if((void *)map_base == (void *) -1) FATAL;
     printf("Memory mapped at address %p.\n", map_base); 
