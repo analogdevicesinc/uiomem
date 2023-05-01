@@ -1,34 +1,13 @@
 /*
  *  Copyright (C) 2022~2023, Analog Devices, Inc.
+ * Released under MIT licence
+
  * uiomem.c is updated from devmem2.c, but using the /dev/uio0/1/2 drivers.
  * It is a simple program to read/write from/to locations in memory ranges of:
  * 0xF900 0000 ~ 0xF920 0000 (uio0: Stratix 10/Agilex).
  * 0x2000 0000 ~ 0x3000 0000 (uio1: DDR memory, Kerberos/Styx)
  * 0x9000 0000 ~ 0x9002 0000 (uio2: Ethernet block, samana-on-styx)
  *
- *  Copyright (C) 2000, Jan-Derk Bakker (jdb@lartmaker.nl)
- *
- *
- * This software has been developed for the LART computing board
- * (http://www.lart.tudelft.nl/). The development has been sponsored by
- * the Mobile MultiMedia Communications (http://www.mmc.tudelft.nl/)
- * and Ubiquitous Communications (http://www.ubicom.tudelft.nl/)
- * projects.
- *
- *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- * 
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  */
 
