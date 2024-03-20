@@ -1,0 +1,11 @@
+/*
+ *  Copyright (C) 2024, Analog Devices, Inc.
+ *  Released under MIT licence
+ */
+
+/**
+ * \file uio-version.h
+ * \brief Version string for library and binary.
+ */
+
+#define UIO_VERSION "(@CMAKE_PROJECT_VERSION@)"

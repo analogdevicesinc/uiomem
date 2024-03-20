@@ -1,0 +1,283 @@
+/*
+ *  Copyright (C) 2024, Analog Devices, Inc.
+ *  Released under MIT licence
+ */
+
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include "uio.h"
+#include "uio-version.h"
+
+/**
+ * \file uio.c
+ * \brief Base functions for locating and communicating with UIO devices.
+ */
+
+int uio_version_get_string(char *ver_str, int str_len) {
+	if(sizeof(UIO_VERSION) < str_len)
+		return -UIO_RET_RANGE_ERROR;
+
+	strncpy(ver_str, UIO_VERSION, str_len);
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_get_var(char *dir_path, char *var_name, char *dest) {
+	FILE *fd;
+	char path[UIO_CHAR_ARRAY_SIZE] = {'\0'};
+
+	snprintf(path, UIO_CHAR_ARRAY_SIZE, "%s/%s", dir_path, var_name);
+	memset(dest, '\0', UIO_CHAR_ARRAY_SIZE);
+
+	fd = fopen(path, "r");
+	if (fd == NULL)
+		return -UIO_RET_FILE_UNAVAILABLE;
+
+	if(fgets(dest, UIO_CHAR_ARRAY_SIZE, fd) == NULL)
+		return -UIO_RET_FILE_UNAVAILABLE;
+
+	fclose(fd);
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_map_get(struct uio_map *map, char *uio_path, int map_idx) {
+	char map_dir_path[UIO_CHAR_ARRAY_SIZE] = {'\0'};
+	char read_line[UIO_CHAR_ARRAY_SIZE] = {'\0'};
+	int ret;
+
+	snprintf(map_dir_path, UIO_CHAR_ARRAY_SIZE, "%s%s%d", uio_path, UIO_SCLASS_SUFFIX, map_idx);
+
+	ret = uio_get_var(map_dir_path, "name", map->name);
+	if(ret < 0)
+		return ret;
+
+	ret = uio_get_var(map_dir_path, "addr", read_line);
+	if(ret < 0)
+		return ret;
+	map->addr = strtoul(read_line, NULL, 0);
+
+	memset(read_line, 0, UIO_CHAR_ARRAY_SIZE);
+	ret = uio_get_var(map_dir_path, "offset", read_line);
+	if(ret < 0)
+		return ret;
+	map->offset = strtoul(read_line, NULL, 0);
+
+	memset(read_line, 0, UIO_CHAR_ARRAY_SIZE);
+	ret = uio_get_var(map_dir_path, "size", read_line);
+	if(ret < 0)
+		return ret;
+	map->size = strtoul(read_line, NULL, 0);
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_device_get(unsigned int uio_idx, struct uio_device *dev) {
+	char uio_dir_path[UIO_CHAR_ARRAY_SIZE] = {'\0'};
+	int ret, i;
+
+	if (dev == NULL)
+		return -UIO_RET_NULLPTR;
+
+	sprintf(uio_dir_path, "%s%d", UIO_SCLASS_PREFIX, uio_idx);
+
+	ret = uio_get_var(uio_dir_path, "name", dev->name);
+	if(ret < 0)
+		return ret;
+
+	dev->idx = uio_idx;
+
+	i = 0;
+	do {
+		ret = uio_map_get(&dev->maps[i], uio_dir_path, i);
+		if (ret < 0)
+			break;
+
+		++i;
+	} while(i < UIO_MAPS_MAX);
+
+	dev->no_maps = i;
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_device_list(struct uio_device *devices, int len) {
+	int i, ret;
+
+	if (len <= 0)
+		return -UIO_RET_RANGE_ERROR;
+
+	if (devices == NULL)
+		return -UIO_RET_NULLPTR;
+
+	i = 0;
+	do {
+		ret = uio_device_get(i,devices+i);
+		if (ret < 0)
+			break;
+
+		++i;
+	} while(i < len);
+
+	return i;
+}
+
+int uio_device_open(struct map_file *map_f, unsigned int uio_idx, unsigned int map_idx) {
+	void *base;
+
+	if(map_f == NULL)
+		return -UIO_RET_NULLPTR;
+
+	map_f->map_len = map_f->dev.maps[map_idx].size;
+	map_f->map_idx = map_idx;
+
+	sprintf(map_f->uio_device_path, "%s%d", UIO_DEVICE_PREFIX, uio_idx);
+	map_f->uio_fd = open(map_f->uio_device_path, UIO_FILE_ACCESS);
+	if (map_f->uio_fd < 0)
+		return -UIO_RET_FILE_NOT_OPENED;
+
+	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, 0);
+	if(base == (void *) -1)
+		return -UIO_RET_MMAP_FAILED;
+
+	map_f->map_virt_addr = base;
+
+	return UIO_RET_SUCCESS;
+}
+
+void uio_device_close(struct map_file *map_f) {
+	if(map_f == NULL)
+		return;
+
+	close(map_f->uio_fd);
+	munmap((void *) map_f->map_virt_addr, map_f->map_len);
+	map_f->map_virt_addr = NULL;
+	map_f->map_idx = 0;
+	map_f->uio_fd = 0;
+	memset(map_f->uio_device_path, '\0', UIO_CHAR_ARRAY_SIZE);
+}
+
+int uio_device_read(struct map_file *map_f, const unsigned long *addr, unsigned int *value) {
+	volatile unsigned int *read_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+
+	if(*addr % 4 != 0) {
+		return -UIO_RET_ADDRESS_UNALIGNED;
+	}
+
+	*value = *read_addr;
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_device_read_range(struct map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
+	volatile unsigned int *read_addr = map_f->map_virt_addr + (*addr/4);
+	int i = len / 4;
+
+	if(*addr % 4 != 0 || len % 4 != 0) {
+		return -UIO_RET_ADDRESS_UNALIGNED;
+	}
+
+	/* We use a loop here, instead of memcpy, to preserve the "volatile" qualifier and copy 32 bits per transaction */
+	while(i--)
+		*dst++ = *read_addr++;
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_device_write(struct map_file *map_f, const unsigned long *addr, const unsigned int *value) {
+	volatile unsigned int *write_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+	unsigned int read_back;
+
+	if(*addr % 4 != 0) {
+		return -UIO_RET_ADDRESS_UNALIGNED;
+	}
+
+	*write_addr = *value;
+	read_back = *write_addr;
+
+	if (*value != read_back)
+		return -UIO_RET_WRITE_ERROR;
+
+	return UIO_RET_SUCCESS;
+}
+
+int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, unsigned int *value) {
+	struct map_file map_f;
+	int ret;
+
+	ret = uio_device_get(uio_idx, &map_f.dev);
+	if (ret < 0)
+		return ret;
+
+	ret = uio_device_open(&map_f, uio_idx, map_idx);
+	if (ret < 0)
+		return ret;
+
+	ret = uio_device_read(&map_f, addr, value);
+
+	uio_device_close(&map_f);
+
+	return ret;
+}
+
+int uio_write(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, const unsigned int *value) {
+	struct map_file map_f;
+	int ret;
+
+	ret = uio_device_get(uio_idx, &map_f.dev);
+	if (ret < 0)
+		return ret;
+
+	ret = uio_device_open(&map_f, uio_idx, map_idx);
+	if (ret < 0)
+		return ret;
+
+	ret = uio_device_write(&map_f, addr, value);
+
+	uio_device_close(&map_f);
+
+	return ret;
+}
+
+int uio_device_find(char *name, struct uio_device *uio) {
+	int cnt, idx, ret = -UIO_RET_DEVICE_NOT_FOUND;
+	struct uio_device *uio_list, *list_elem;
+	size_t mem_size = sizeof(struct uio_device) * UIO_DEVS_MAX;
+	size_t str_len = strlen(name);
+
+	uio_list = malloc(mem_size);
+
+	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
+	if(cnt == 0)
+		return -UIO_RET_DEVICE_NOT_FOUND;
+	else if(cnt < 0)
+		return cnt;
+
+	for(idx = 0; idx < cnt; ++idx) {
+		list_elem = uio_list+idx;
+		if(!strncmp(list_elem->name, name, str_len)) {
+			memcpy(uio, list_elem, sizeof(*uio));
+			ret = UIO_RET_SUCCESS;
+			break;
+		}
+	}
+
+	free(uio_list);
+
+	return ret;
+}
+
+int uio_device_find_idx(char *name) {
+	struct uio_device uio;
+	int ret;
+
+	ret = uio_device_find(name, &uio);
+	if(ret < 0)
+		return ret;
+
+	return uio.idx;
+}
