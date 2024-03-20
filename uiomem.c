@@ -1,210 +1,348 @@
 /*
- *  Copyright (C) 2022~2023, Analog Devices, Inc.
- * Released under MIT licence
+ *  Copyright (C) 2024, Analog Devices, Inc.
+ *  Released under MIT licence
+ */
 
- * uiomem.c is updated from devmem2.c, but using the /dev/uio0/1/2 drivers.
- * It is a simple program to read/write from/to locations in memory ranges of:
- * 0xF900 0000 ~ 0xF920 0000 (uio0: Stratix 10/Agilex).
- * 0x2000 0000 ~ 0x3000 0000 (uio1: DDR memory, Kerberos/Styx)
- * 0x9000 0000 ~ 0x9002 0000 (uio2: Ethernet block, samana-on-styx)
+/**
+ * \file uiomem.c
+ * \brief Executable to communicate with UIO devices
  *
- *
+ * See function 'print_help()' for usage instructions.
  */
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include <string.h>
-#include <errno.h>
-#include <signal.h>
-#include <fcntl.h>
-#include <ctype.h>
-#include <termios.h>
-#include <sys/types.h>
-#include <sys/mman.h>
-#include <pthread.h>
+#include <stdbool.h>
+#include "include/uio.h"
 
-#define FATAL do { fprintf(stderr, "Error at line %d, file %s (%d) [%s]\n", \
-  __LINE__, __FILE__, errno, strerror(errno)); exit(1); } while(0)
- 
-#define MAP_SIZE 0x04UL /*one time 4 bytes read*/
-#define MAP_MASK (MAP_SIZE - 1)
-#define VERSION "0.6"
-#define UIO_DRIVER_PRE "/dev/uio"
-#define UIO_SCLASS_PRE "/sys/class/uio/uio"
-#define UIO_SCLASS_SUF "/maps/map0/"
-#define ADI_CHAR_ARRAY_MAX 256U
-#define ADI_UIO_NUM_MAX 16U
+typedef enum return_type {
+	UIOMEM_RET_SUCCESS = 0,
+	UIOMEM_RET_UNKNOWN_CMD,
+	UIOMEM_RET_TOO_MANY_ARGS,
+	UIOMEM_RET_TOO_FEW_ARGS,
+	UIOMEM_RET_DEVICE_NOT_FOUND,
+	UIOMEM_RET_ADDR_ALIGN,
+	UIOMEM_RET_SYSFS_READ_ERROR,
+	UIOMEM_RET_INTERNAL_ERROR,
+	UIOMEM_RET_RANGE_ERROR,
+	UIOMEM_RET_MAX
+} return_type_t;
 
-typedef struct uio_info{
-    unsigned long int addr;
-    unsigned long int size;
-}uio_info_t;
+typedef enum command_type {
+	UIOMEM_CMD_UNKNOWN = 0,
+	UIOMEM_CMD_VERSION,
+	UIOMEM_CMD_HELP,
+	UIOMEM_CMD_DEVICE_LIST,
+	UIOMEM_CMD_PRINT_VAL_ONLY,
+	UIOMEM_CMD_DEVICE_INDEX,
+	UIOMEM_CMD_READ_RANGE,
+	UIOMEM_CMD_NOT_A_COMMAND
+} command_t;
 
-/*reading files for uiox' addr/size. Files are in hex format:
-/sys/class/uio/uiox/map/map0/addr
-/sys/class/uio/uiox/map/map0/size
-*/
-static long int uio_read_addr_size(char *uio_i,char *f_name){
-    char f_path_name[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
-    char first_line[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
-    FILE *fd;
-    long int value;
+struct cmd_entry {
+	char *str;
+	command_t cmd_type;
+};
 
-    if (uio_i == NULL || f_name == NULL) {/*invalid argument*/
-        return -1;
-    }
+static bool print_val_only = 0;
+static bool read_range = 0;
+static unsigned long read_range_size = 0;
 
-    /*parepare full file name with absolute path to f_path_name*/
-	strncpy(f_path_name,UIO_SCLASS_PRE,ADI_CHAR_ARRAY_MAX);
-	strncat(f_path_name,uio_i,ADI_CHAR_ARRAY_MAX);
-	strncat(f_path_name,UIO_SCLASS_SUF,ADI_CHAR_ARRAY_MAX);
-	strncat(f_path_name,f_name,ADI_CHAR_ARRAY_MAX);
+struct cmd_entry cmd_map[] = {
+		{"v", UIOMEM_CMD_VERSION},
+		{"h", UIOMEM_CMD_HELP},
+		{"l", UIOMEM_CMD_DEVICE_LIST},
+		{"p", UIOMEM_CMD_PRINT_VAL_ONLY},
+		{"f", UIOMEM_CMD_DEVICE_INDEX},
+		{"r", UIOMEM_CMD_READ_RANGE},
+};
+#define UIOMEM_CMD_MAP_SIZE (sizeof(cmd_map) / sizeof(struct cmd_entry))
 
-    fd = fopen(f_path_name, "r");
-	if (fd < 0) {/*file open failed*/
-        printf("Error: opening %s failed.\n",f_path_name); 
-        return -1;
-    }
+void print_help() {
+	printf("uiomem [vhlp] [r { range }] { dev } { map } { address } { data }\n");
+	printf("  dev     : uio index (may be omitted if only one exists)\n");
+	printf("  map     : map index within uio device (may be omitted if only one exists)\n");
+	printf("  address : memory address within UIO range (format: 0x12345678)\n");
+	printf("  data    : data to be written\n");
+	printf("\n");
+	printf("  note: will only work on 32-bit aligned addresses and 32-bit registers\n");
+	printf("\n");
+	printf("\tv)  print application version\n");
+	printf("\th)  this help message\n");
+	printf("\tl)  list available uios\n");
+	printf("\tp)  print only read or readback value\n");
+	printf("\tf)  find a device - its index will be the return value\n");
+	printf("\tr)  reads a range of addresses from argument 'address' to 'range'\n");
+}
 
-    if(fgets(first_line, ADI_CHAR_ARRAY_MAX + 1, fd) == NULL){
-        printf("Error: uio%s's %s content is empty or reading failed.\n",\
-        uio_i,f_name); 
-        return -1;
-    } 
-    fclose(fd);
+void print_version() {
+	int ret;
+	char ver_string[10];
 
-	value = strtol(first_line, NULL, 0);
-	printf("%s: 0x%lx\n",f_name,value);
+	ret = uio_version_get_string(ver_string, sizeof(ver_string));
+	if (ret == -1) {
+		printf("provided version string too short\n");
+	}
+	printf("uiomem version: %s\n", ver_string);
+}
 
-    return value;
+void print_device(struct uio_device *dev) {
+	int i;
+
+	printf("\tuio%d: name: %s", dev->idx, dev->name);
+	for (i = 0; i < dev->no_maps; ++i) {
+		printf("\t\tmap%i name: %s", i, dev->maps[i].name);
+		printf("\t\tmap%i addr: 0x%08lx\n", i, dev->maps[i].addr);
+		printf("\t\tmap%i size: 0x%08lx\n", i, dev->maps[i].size);
+		printf("\t\tmap%i offs: 0x%08lx\n", i, dev->maps[i].offset);
+	}
+}
+
+void print_device_list() {
+	int i, dev_cnt;
+	struct uio_device *dev, *dev_list;
+	size_t mem_size = sizeof(struct uio_device) * UIO_DEVS_MAX;
+
+	dev_list = malloc(mem_size);
+	memset(dev_list, '\0', mem_size);
+
+	dev_cnt = uio_device_list(dev_list, UIO_DEVS_MAX);
+	if (dev_cnt < 0) {
+		printf("internal error - please report");
+		exit(-UIOMEM_RET_INTERNAL_ERROR);
+	}
+
+	printf("Accessible UIO devices:\n");
+	for (i = 0; i < dev_cnt; ++i) {
+		dev = &dev_list[i];
+		if (strlen(dev->name) > 0) {
+			print_device(dev);
+		} else {
+			if (i == 0)
+				printf("\tnone\n");
+			break;
+		}
+	}
+
+	free(dev_list);
+}
+
+int find_device(char *name) {
+	struct uio_device uio;
+	int ret;
+
+	ret = uio_device_find(name, &uio);
+	if(ret < 0)
+		return ret;
+
+	print_device(&uio);
+
+	return uio.idx;
+}
+
+int read_address_range(unsigned int uio_idx, unsigned int map_idx, const unsigned long *target_addr) {
+	struct map_file map_f = { 0 };
+	unsigned int *cache;
+	int ret, i;
+
+	ret = uio_device_get(uio_idx, &map_f.dev);
+	if(ret)
+		return ret;
+
+	ret = uio_device_open(&map_f, uio_idx, map_idx);
+	if(ret == -UIO_RET_FILE_NOT_OPENED)  {
+		printf("error: could not open file /dev/uio%d.", uio_idx);
+		return -UIOMEM_RET_DEVICE_NOT_FOUND;
+	}
+
+	cache = malloc(read_range_size);
+	uio_device_read_range(&map_f, target_addr, read_range_size, cache);
+
+	for(i = 0; i < read_range_size/4; ++i) {
+		if(i % 4 == 0)
+			printf("addr 0x%04x:", i*4);
+
+		printf(" 0x%08x", cache[i]);
+
+		if(i % 4 == 3)
+			printf("\n");
+	}
+
+	free(cache);
+	uio_device_close(&map_f);
+
+	return UIOMEM_RET_SUCCESS;
+}
+
+command_t str_to_cmd(char *string) {
+	int i = 0, ret;
+	command_t cmd = UIOMEM_CMD_NOT_A_COMMAND;
+
+	if (string[0] == '-') {
+		cmd = UIOMEM_CMD_UNKNOWN;
+
+		do {
+			ret = strncmp(cmd_map[i].str, &string[1], 1);
+			if (ret == 0)
+				cmd = cmd_map[i].cmd_type;
+
+			++i;
+		} while (cmd == UIOMEM_CMD_UNKNOWN && i < UIOMEM_CMD_MAP_SIZE);
+	}
+
+	return cmd;
+}
+
+int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) {
+	int i, ret;
+	command_t cmd;
+
+	*lower = *upper = 0;
+
+	for (i = 1; i < argc; ++i) {
+		cmd = str_to_cmd(argv[i]);
+
+		/* Add actions for commands here. */
+		switch (cmd) {
+			case UIOMEM_CMD_UNKNOWN:
+				printf("Unknown command '%s'\n",argv[i]);
+				return -UIOMEM_RET_UNKNOWN_CMD;
+			case UIOMEM_CMD_HELP:
+				print_help();
+				exit(UIOMEM_RET_SUCCESS);
+			case UIOMEM_CMD_VERSION:
+				print_version();
+				exit(UIOMEM_RET_SUCCESS);
+			case UIOMEM_CMD_DEVICE_LIST:
+				print_device_list();
+				exit(UIOMEM_RET_SUCCESS);
+			case UIOMEM_CMD_PRINT_VAL_ONLY:
+				print_val_only = true;
+				break;
+			case UIOMEM_CMD_DEVICE_INDEX:
+				ret = find_device(argv[++i]);
+				if(ret >= 0) {
+					exit(ret);
+				} else {
+					printf("error: device not found\n");
+					exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+				}
+			case UIOMEM_CMD_READ_RANGE:
+				read_range = true;
+				read_range_size = strtoul(argv[++i], NULL, 0);
+				if(read_range_size % 4 != 0) {
+					printf("error: range not 4-byte aligned");
+					exit(-UIOMEM_RET_ADDR_ALIGN);
+				}
+				break;
+			default:
+				if(*lower == 0)
+					*lower = i;
+				else if(*upper < i)
+					*upper = i;
+				break;
+		}
+	}
+
+	if(read_range && print_val_only) {
+		printf("error: incompatible args 'r' and 'p'\n");
+		exit(-UIOMEM_RET_TOO_MANY_ARGS);
+	}
+
+	return UIOMEM_RET_SUCCESS;
+}
+
+void check_arg_length(unsigned int start, unsigned int end) {
+	unsigned int args = end - start;
+
+	if (args < 2) {
+		printf("error: too few args\n\n");
+		print_help();
+		exit(-UIOMEM_RET_TOO_FEW_ARGS);
+	}
+	if (args > 3) {
+		printf("error: too many args\n\n");
+		print_help();
+		exit(-UIOMEM_RET_TOO_MANY_ARGS);
+	}
 }
 
 int main(int argc, char **argv) {
-    int fd,ret = 0;
-    volatile void *map_base, *virt_addr; 
-    unsigned int read_result, writeval_l;
-    unsigned long int target = 0;
-    unsigned long int map_mask = 0;
-    unsigned long int map_size = 0;
-    char driver[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
-    char uio_i[ADI_CHAR_ARRAY_MAX + 1] = {'\0'};
-    uio_info_t uios[ADI_UIO_NUM_MAX];
-    int i = 0,uion_max = -1;
-    long int value = 0;
+	int ret;
+	struct uio_device uio_dev;
+	unsigned int uio_idx, map_idx, value;
+	unsigned long target_addr, finite_addr;
+	unsigned int read_back;
+	unsigned int lower_arg, upper_arg;
+	bool write;
 
-    printf("\nuiomem version %s\n",VERSION); 
+	ret = parse_args(argc, argv, &lower_arg, &upper_arg);
+	if (ret < 0)
+		exit(ret);
 
-    if(argc != 2 && argc != 3){
-        printf("Error: uiomem needs 1(rd) or 2(wr) arguments.\n"); 
-        ret= -1; goto exit_app;
-    }
+	check_arg_length(lower_arg, upper_arg);
+	write = (upper_arg == lower_arg + 3);
 
-	for(i = 0; i <= ADI_UIO_NUM_MAX; i++){
-        /* check availability of /dev/uiox */
-        strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
-        sprintf(uio_i, "%d", i);
-        strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
-		fd = open(driver, O_RDONLY);
-		if (fd < 0){/*no more uios*/
-			break;
-		}
-		close(fd);
-
-		if(i == ADI_UIO_NUM_MAX){
-			printf("Warning:max %d uio devices are supported!",\
-			ADI_UIO_NUM_MAX);
-			break;
-		}
-
-		/*fetch uiox's profile: addr and size*/
-		value = uio_read_addr_size(uio_i, "addr");
-		if(value < 0){
-			printf("Error: Reading uio%s's addr.",uio_i);
-			ret= -1; goto exit_app;
-		}else{
-			uios[i].addr = (unsigned long int)value;
-		}
-
-		value = uio_read_addr_size(uio_i, "size");
-		if(value < 0){
-			printf("Error: Reading uio%s's size.",uio_i);
-			ret= -1; goto exit_app;
-		}else{
-			uios[i].size = (unsigned long int)value;
-		}
-
-		uion_max = i;
+	uio_idx = strtoul(argv[lower_arg],NULL,0);
+	if(uio_idx >= UIO_DEVS_MAX){
+		printf("error: exceeds max number of uios (%d)\n", UIO_DEVS_MAX);
+		return -UIOMEM_RET_RANGE_ERROR;
 	}
 
-    if(uion_max < 0){
-        printf("Error: No uio devices found.\n"); 
-        ret= -1; goto exit_app;
-    }
-
-    target = strtoul(argv[1], NULL, 16);
-	for(i = 0; i <= uion_max; i++){
-        /* check target in range */
-		if(target >= uios[i].addr && target < uios[i].addr + uios[i].size){
-			strncpy(driver,UIO_DRIVER_PRE,ADI_CHAR_ARRAY_MAX);
-			sprintf(uio_i, "%d", i);
-			strncat(driver, uio_i,ADI_CHAR_ARRAY_MAX);
-			map_size = uios[i].size;
-			break;
-		}
+	map_idx = strtoul(argv[lower_arg + 1],NULL,0);
+	if(map_idx >= UIO_MAPS_MAX){
+		printf("error: exceeds max number of uio maps (%d)\n", UIO_MAPS_MAX);
+		return -UIOMEM_RET_RANGE_ERROR;
 	}
 
-    if(map_size == 0){
-        printf("Error: address 0x%lx is out of ranges.\n",target); 
-        ret= -2; goto exit_app;
-    }
+	target_addr = strtoul(argv[lower_arg + 2],NULL,0);
+	if(write)
+		value = strtoul(argv[upper_arg],NULL,0);
 
-    if(target % 4 != 0){
-        printf("Error: address 0x%lx must be u32(4 bytes) aligned.\n",target); 
-        ret= -3; goto exit_app;
-    }
-	
-    map_mask = map_size - 1;
-    printf("driver is: %s, accessing target reg = 0x%lx .\n",driver,target); 
+	if(target_addr % 4 != 0) {
+		printf("error: address 0x%lx must be u32 (4 bytes) aligned.\n", target_addr);
+		exit(-UIOMEM_RET_ADDR_ALIGN);
+	}
 
-    if(argc == 3){
-        writeval_l = strtoul(argv[2], NULL, 16);
-        printf("write value is: 0x%x\n", writeval_l);
-    }
+	ret = uio_device_get(uio_idx, &uio_dev);
+	if (ret == -1) {
+		printf("error: could not find uio device at index: %d\n", uio_idx);
+		exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+	} else if (ret == -2) {
+		printf("error: could not read from uio device at index: %d\n", uio_idx);
+		exit(-UIOMEM_RET_SYSFS_READ_ERROR);
+	}
 
-    if((fd = open(driver, O_RDWR /*| O_SYNC*/ )) == -1) FATAL;
-    printf("%s opened.\n",driver);  
-    fflush(stdout);
-    
-    /* Map to the uio memory range */
-    map_base = (volatile void *)mmap(0, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if((void *)map_base == (void *) -1) FATAL;
-    printf("Memory mapped at address %p.\n", map_base); 
-    fflush(stdout);
+	finite_addr = uio_dev.maps[map_idx].addr + uio_dev.maps[map_idx].offset + target_addr;
 
-    virt_addr = map_base + (target & map_mask);
-    printf("virt_addr: 0x%lx\n", (unsigned long int)virt_addr); 
+	if(read_range) {
+		if(read_range_size > uio_dev.maps[map_idx].size) {
+			printf("error: read range is larger than size of map (range: 0x%lx, map: 0x%lx)",
+				   read_range_size, uio_dev.maps[map_idx].size);
+			exit(-UIOMEM_RET_RANGE_ERROR);
+		}
 
-    if(argc == 3){
-        *((volatile unsigned int *)virt_addr) = writeval_l;
-        printf("Written 0x%x\n", writeval_l); 
-    }
+		ret = read_address_range(uio_idx, map_idx, &target_addr);
+		exit(ret);
+	}
 
-    read_result = *((volatile unsigned int *)virt_addr);
-    printf("Readback 0x%x\n", read_result); 
+	if(!write) {
+		uio_read(uio_idx, map_idx, &target_addr, &value);
+		if(!print_val_only)
+			printf("from addr: 0x%lx (finite addr: 0x%lx) \tread: 0x%x\n", target_addr, finite_addr, value);
+		else
+			printf("0x%x\n", value);
+	} else {
+		uio_write(uio_idx, map_idx, &target_addr, &value);
+		uio_read(uio_idx, map_idx, &target_addr, &read_back);
 
-    fflush(stdout);
-
-    if(munmap((void *)map_base, map_size) == -1) FATAL;
-    close(fd);
-
-exit_app:
-    printf("ret =%d.\n\n", ret); 
-
-    if(ret < 0){
-        printf("\nUsage styntax:\n ./uiomem hex-address [hex-write-value] \
-		\nUsage Example, reading FPGA IP version:\n ./uiomem 0xF914000\n\n"); 
-    }
+		if(!print_val_only) {
+			printf("to addr: 0x%lx (finite addr: 0x%lx) \twrite: 0x%x\n", target_addr, finite_addr, value);
+			printf("readback from addr: 0x%lx (finite addr: 0x%lx) \tread: 0x%x\n", target_addr, finite_addr, read_back);
+		} else
+			printf("0x%x\n", read_back);
+	}
 
     return ret;
 }

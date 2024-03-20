@@ -1,0 +1,96 @@
+# uiomem and library
+
+A simple tool to do safe access to HW registers in place of `devmem2`.
+This package provides both a library to use in other applications and a 
+command-line tool to access 32-bit registers.
+
+## Requirements
+
+Before this tool can be used, the device-tree on the platform must contain a UIO
+device node as in the example below.
+
+```dts
+uio_ddr_ram@0x20000000 {
+        compatible = "generic-uio";
+        reg = <0x20000000 0x10000000>;
+        /*interrupts = <0 29 4>;*/
+};
+```
+
+The interrupts are optional and not currently supported. It can be added at a 
+later point if needed.
+
+## Binary example
+
+The binary can, aside reading and writing addresses, do the following:
+
+* Print a list of UIO devices
+* Reduce print to only read or readback value
+* Print a range of registers
+* From a name, obtain the index for the related UIO device
+
+### Read example
+
+The format is: `uiomem <uio> <map> <offset>`
+
+```commandline
+root@samana-on-styx:~# uiomem 1 0 0x0 
+from addr: 0x0 (finite addr: 0x20000000)        read: 0x12345678
+```
+
+### Read range example
+
+```commandline
+uiomem -r 0x40 1 0 0x0
+addr 0x0000: 0x00000021 0x00000022 0x00000023 0x00000024
+addr 0x0010: 0x00000002 0x00000000 0x00000000 0x00000000
+addr 0x0020: 0x00000003 0x00000000 0x00000000 0x00000000
+addr 0x0030: 0x00000004 0x00000000 0x00000000 0x00000000
+```
+
+### Write example
+
+The format is: `uiomem <uio> <map> <offset> <value>`
+
+```commandline
+root@samana-on-styx:~# uiomem 1 0 0x0 0x12345678
+to addr: 0x0 (finite addr: 0x20000000)  write: 0x12345678
+readback from addr: 0x0 (finite addr: 0x20000000)       read: 0x12345678
+```
+
+### Example of listing UIO devices
+
+```commandline
+root@samana-on-styx:~# uiomem -l
+Accessible UIO devices:
+        uio0: name: uio_lw_h2f
+                map0 name: uio_lw_h2f@0xF9000000
+                map0 addr: 0xf9000000
+                map0 size: 0x200000
+                map0 offs: 0x0
+        uio1: name: uio_ddr_ram
+                map0 name: uio_ddr_ram@0x20000000
+                map0 addr: 0x20000000
+                map0 size: 0x10000000
+                map0 offs: 0x0
+        uio2: name: uio_eth_block
+                map0 name: uio_eth_block@0x90000000
+                map0 addr: 0x90000000
+                map0 size: 0xb0000
+                map0 offs: 0x0
+        uio3: name: uio_ethernet_debug
+                map0 name: uio_ethernet_debug@90000060
+                map0 addr: 0x90000000
+                map0 size: 0x1000
+                map0 offs: 0x60
+```
+
+## Library example
+
+The following functions can be used as examples to get the sense of how to use
+the library:
+
+In library:
+* `uio_read()`
+* `uio_write()`
+
