@@ -28,6 +28,7 @@ target_include_directories(uio
         $<INSTALL_INTERFACE:include/uio>
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
 )
+set_target_properties(uio PROPERTIES VERSION ${CMAKE_PROJECT_VERSION} SOVERSION 1)
 
 # uiomem executable ----------------------------------------------------------------------------------------------------
 add_executable(uiomem
@@ -60,6 +61,8 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "")
 
 #install(FILES LICENCE.pdf DESTINATION ${CMAKE_INSTALL_DOCDIR}/${PROJECT_NAME})
 #install(FILES CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/${PROJECT_NAME})
+install(FILES include/uio.h DESTINATION include/uio)
+install(FILES ${CMAKE_BINARY_DIR}/generated/uio/uio-version.h DESTINATION include/uio)
 install(TARGETS uio DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(TARGETS uiomem DESTINATION ${CMAKE_INSTALL_SBINDIR})
 
