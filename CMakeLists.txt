@@ -10,6 +10,7 @@ include(cmake/compiler_flags.cmake)
 configure_file(${PROJECT_SOURCE_DIR}/include/uio-version.h.in
         ${CMAKE_BINARY_DIR}/generated/uio/uio-version.h
 )
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${PROJECT_SOURCE_DIR}/cmake")
 
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
     set(BUILD_SHARED_LIBS ON)
@@ -28,7 +29,11 @@ target_include_directories(uio
         $<INSTALL_INTERFACE:include/uio>
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
 )
-set_target_properties(uio PROPERTIES VERSION ${CMAKE_PROJECT_VERSION} SOVERSION 1)
+set_target_properties(uio
+        PROPERTIES
+        VERSION ${CMAKE_PROJECT_VERSION}
+        SOVERSION 1
+)
 
 # uiomem executable ----------------------------------------------------------------------------------------------------
 add_executable(uiomem
@@ -36,6 +41,10 @@ add_executable(uiomem
 )
 target_link_libraries(uiomem
         uio
+)
+set_target_properties(uiomem
+        PROPERTIES
+        VERSION ${CMAKE_PROJECT_VERSION}
 )
 
 # Install 'uiomem' executable ------------------------------------------------------------------------------------------
