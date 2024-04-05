@@ -163,7 +163,7 @@ void uio_device_close(struct uio_map_file *map_f) {
 }
 
 int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) {
-	volatile unsigned int *read_addr = (unsigned int *) map_f->map_virt_addr + (map_f->offset/4) + (*addr/4);
+	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 
 	if(*addr % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
@@ -175,7 +175,7 @@ int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsig
 }
 
 int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
-	volatile unsigned int *read_addr = map_f->map_virt_addr + (*addr/4);
+	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	int i = len / 4;
 
 	if(*addr % 4 != 0 || len % 4 != 0) {
@@ -190,7 +190,7 @@ int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr,
 }
 
 int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, const unsigned int *value) {
-	volatile unsigned int *write_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+	volatile unsigned int *write_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	unsigned int read_back;
 
 	if(*addr % 4 != 0) {
