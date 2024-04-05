@@ -65,6 +65,7 @@ struct uio_map_file {
 	char uio_device_path[UIO_CHAR_ARRAY_SIZE]; /**< File path for UIO device */
 	unsigned int map_idx; /**< UIO map index the virtual address points to */
 	volatile void *map_virt_addr; /**< Virtual address for map for read/write */
+	unsigned int offset; /** Offset from start of map to start of UIO offset */
 	size_t map_len; /**< Length/range of virtual mapping */
 };
 

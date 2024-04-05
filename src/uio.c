@@ -145,6 +145,7 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 		return -UIO_RET_MMAP_FAILED;
 
 	map_f->map_virt_addr = base;
+	map_f->offset = map_f->dev.maps[map_idx].offset;
 
 	return UIO_RET_SUCCESS;
 }
@@ -162,7 +163,7 @@ void uio_device_close(struct uio_map_file *map_f) {
 }
 
 int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) {
-	volatile unsigned int *read_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+	volatile unsigned int *read_addr = (unsigned int *) map_f->map_virt_addr + (map_f->offset/4) + (*addr/4);
 
 	if(*addr % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
