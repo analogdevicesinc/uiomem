@@ -141,7 +141,7 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 		return -UIO_RET_FILE_NOT_OPENED;
 
 	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, 0);
-	if(base == (void *) -1)
+	if(base == MAP_FAILED)
 		return -UIO_RET_MMAP_FAILED;
 
 	map_f->map_virt_addr = base;
