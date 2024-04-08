@@ -29,6 +29,7 @@ typedef enum uio_return_type {
 	UIO_RET_RANGE_ERROR,
 	UIO_RET_FILE_UNAVAILABLE,
 	UIO_RET_DEVICE_NOT_FOUND,
+	UIO_RET_EMPTY_STRING,
 	UIO_RET_MAX
 } uio_return_t;
 
@@ -117,6 +118,7 @@ int uio_device_find(char *name, struct uio_device *uio);
  * \param name [in] UIO name to look for
  * \return Index for UIO device
  * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
+ * \return -UIO_RET_EMPTY_STRING String was empty
  */
 int uio_device_find_idx(char *name);
 

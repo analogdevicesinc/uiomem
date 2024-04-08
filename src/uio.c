@@ -276,6 +276,9 @@ int uio_device_find_idx(char *name) {
 	struct uio_device uio;
 	int ret;
 
+	if(!strlen(name))
+		return -UIO_RET_EMPTY_STRING;
+
 	ret = uio_device_find(name, &uio);
 	if(ret < 0)
 		return ret;
