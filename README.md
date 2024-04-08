@@ -4,21 +4,43 @@ A simple tool to do safe access to HW registers in place of `devmem2`.
 This package provides both a library to use in other applications and a 
 command-line tool to access 32-bit registers.
 
+The generic kernel driver this tool leverages supports interrupts as well but
+this tool doesn't support it at this point.
+
 ## Requirements
 
-Before this tool can be used, the device-tree on the platform must contain a UIO
-device node as in the example below.
+Before this tool can be used, the following requirements must be fulfilled:
+
+* The device-tree on the platform must contain a UIO device node
+* The UIO subsystem must be enabled in your kernel.
+* The kernel commandline must define a compatible string for the generic module.
+
+### Device-tree example
 
 ```dts
 uio_ddr_ram@0x20000000 {
-        compatible = "generic-uio";
-        reg = <0x20000000 0x10000000>;
-        /*interrupts = <0 29 4>;*/
+	compatible = "generic-uio";
+	reg = <0x20000000 0x10000000>;
+	/*interrupts = <0 29 4>;*/
 };
 ```
 
-The interrupts are optional and not currently supported. It can be added at a 
-later point if needed.
+The interrupts are optional and not currently supported.
+
+### Kernel configuration option
+
+```
+CONFIG_UIO=y
+UIO_PDRV_GENIRQ=y
+```
+
+### Kernel commandline param
+
+The following must be appended to the kernel's commandline.
+
+```commandline
+uio_pdrv_genirq.of_id=generic-uio
+```
 
 ## Binary example
 
