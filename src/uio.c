@@ -83,7 +83,7 @@ int uio_device_get(unsigned int uio_idx, struct uio_device *dev) {
 	if (dev == NULL)
 		return -UIO_RET_NULLPTR;
 
-	sprintf(uio_dir_path, "%s%d", UIO_SCLASS_PREFIX, uio_idx);
+	snprintf(uio_dir_path, UIO_CHAR_ARRAY_SIZE, "%s%d", UIO_SCLASS_PREFIX, uio_idx);
 
 	ret = uio_get_var(uio_dir_path, "name", dev->name);
 	if(ret < 0)
@@ -135,7 +135,7 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 	map_f->map_len = map_f->dev.maps[map_idx].size;
 	map_f->map_idx = map_idx;
 
-	sprintf(map_f->uio_device_path, "%s%d", UIO_DEVICE_PREFIX, uio_idx);
+	snprintf(map_f->uio_device_path, UIO_CHAR_ARRAY_SIZE, "%s%d", UIO_DEVICE_PREFIX, uio_idx);
 	map_f->uio_fd = open(map_f->uio_device_path, UIO_FILE_ACCESS);
 	if (map_f->uio_fd < 0)
 		return -UIO_RET_FILE_NOT_OPENED;
