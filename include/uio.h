@@ -29,6 +29,7 @@ typedef enum uio_return_type {
 	UIO_RET_RANGE_ERROR,
 	UIO_RET_FILE_UNAVAILABLE,
 	UIO_RET_DEVICE_NOT_FOUND,
+	UIO_RET_EMPTY_STRING,
 	UIO_RET_MAX
 } uio_return_t;
 
@@ -55,16 +56,17 @@ struct uio_device {
 };
 
 /**
- * \struct map_file
+ * \struct uio_map_file
  * \brief Representation of a UIO map to interact with for read and write
  * operations
  */
-struct map_file {
+struct uio_map_file {
 	int uio_fd; /**< UIO device file descriptor */
 	struct uio_device dev; /**< UIO device opened in file descriptor */
 	char uio_device_path[UIO_CHAR_ARRAY_SIZE]; /**< File path for UIO device */
 	unsigned int map_idx; /**< UIO map index the virtual address points to */
 	volatile void *map_virt_addr; /**< Virtual address for map for read/write */
+	unsigned int offset; /** Offset from start of map to start of UIO offset */
 	size_t map_len; /**< Length/range of virtual mapping */
 };
 
@@ -116,6 +118,7 @@ int uio_device_find(char *name, struct uio_device *uio);
  * \param name [in] UIO name to look for
  * \return Index for UIO device
  * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
+ * \return -UIO_RET_EMPTY_STRING String was empty
  */
 int uio_device_find_idx(char *name);
 
@@ -131,14 +134,14 @@ int uio_device_find_idx(char *name);
  * \return -UIO_RET_NULLPTR \p map_f was NULL
  * \return -UIO_RET_FILE_UNAVAILABLE sysfs read error
  */
-int uio_device_open(struct map_file *map_f, unsigned int uio_idx, unsigned int map_idx);
+int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned int map_idx);
 
 /**
  * \fn uio_device_close
  * \brief Close the specified map
  * \param map_f [in] Data structure for a UIO map
  */
-void uio_device_close(struct map_file *map_f);
+void uio_device_close(struct uio_map_file *map_f);
 
 /**
  * \fn uio_device_read
@@ -149,7 +152,7 @@ void uio_device_close(struct map_file *map_f);
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
  */
-int uio_device_read(struct map_file *map_f, const unsigned long *addr, unsigned int *value) ;
+int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) ;
 
 /**
  * \fn uio_device_read_range
@@ -161,7 +164,7 @@ int uio_device_read(struct map_file *map_f, const unsigned long *addr, unsigned 
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr or \p len not 4-byte aligned.
  */
-int uio_device_read_range(struct map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst);
+int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst);
 
 /**
  * \fn uio_device_write
@@ -173,7 +176,7 @@ int uio_device_read_range(struct map_file *map_f, const unsigned long *addr, uns
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
  * \return -UIO_RET_WRITE_ERROR Read-back post write didn't match.
  */
-int uio_device_write(struct map_file *map_f, const unsigned long *addr, const unsigned int *value);
+int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, const unsigned int *value);
 
 /**
  * \fn uio_read
