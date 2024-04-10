@@ -12,12 +12,6 @@ configure_file(${PROJECT_SOURCE_DIR}/include/uio-version.h.in
 )
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${PROJECT_SOURCE_DIR}/cmake")
 
-if (CMAKE_BUILD_TYPE STREQUAL "Release")
-    set(BUILD_SHARED_LIBS ON)
-else()
-    set(BUILD_SHARED_LIBS OFF)
-endif()
-
 # uio library ----------------------------------------------------------------------------------------------------------
 add_library(uio
         src/uio.c
