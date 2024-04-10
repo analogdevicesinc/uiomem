@@ -8,4 +8,4 @@
  * \brief Version string for library and binary.
  */
 
-#define UIO_VERSION "(@CMAKE_PROJECT_VERSION@)"
+#define UIO_VERSION "@CMAKE_PROJECT_VERSION@"
