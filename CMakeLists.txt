@@ -29,10 +29,9 @@ target_include_directories(uio
         $<INSTALL_INTERFACE:include/uio>
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
 )
-set_target_properties(uio
-        PROPERTIES
-        VERSION ${CMAKE_PROJECT_VERSION}
-        SOVERSION 1
+set_target_properties(uio PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
 )
 
 # uiomem executable ----------------------------------------------------------------------------------------------------
@@ -47,7 +46,7 @@ set_target_properties(uiomem
         VERSION ${CMAKE_PROJECT_VERSION}
 )
 
-# Install 'uiomem' executable ------------------------------------------------------------------------------------------
+# Generate package for 'uiomem' and library ----------------------------------------------------------------------------
 include(GNUInstallDirs)
 
 set(CPACK_PACKAGE_VENDOR "Analog Devices Inc.")
