@@ -142,7 +142,7 @@ int find_device(char *name) {
 }
 
 int read_address_range(unsigned int uio_idx, unsigned int map_idx, const unsigned long *target_addr) {
-	struct map_file map_f = { 0 };
+	struct uio_map_file map_f = {0 };
 	unsigned int *cache;
 	int ret, i;
 

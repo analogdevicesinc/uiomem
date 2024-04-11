@@ -83,7 +83,7 @@ int uio_device_get(unsigned int uio_idx, struct uio_device *dev) {
 	if (dev == NULL)
 		return -UIO_RET_NULLPTR;
 
-	sprintf(uio_dir_path, "%s%d", UIO_SCLASS_PREFIX, uio_idx);
+	snprintf(uio_dir_path, UIO_CHAR_ARRAY_SIZE, "%s%d", UIO_SCLASS_PREFIX, uio_idx);
 
 	ret = uio_get_var(uio_dir_path, "name", dev->name);
 	if(ret < 0)
@@ -126,7 +126,7 @@ int uio_device_list(struct uio_device *devices, int len) {
 	return i;
 }
 
-int uio_device_open(struct map_file *map_f, unsigned int uio_idx, unsigned int map_idx) {
+int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned int map_idx) {
 	void *base;
 
 	if(map_f == NULL)
@@ -135,21 +135,22 @@ int uio_device_open(struct map_file *map_f, unsigned int uio_idx, unsigned int m
 	map_f->map_len = map_f->dev.maps[map_idx].size;
 	map_f->map_idx = map_idx;
 
-	sprintf(map_f->uio_device_path, "%s%d", UIO_DEVICE_PREFIX, uio_idx);
+	snprintf(map_f->uio_device_path, UIO_CHAR_ARRAY_SIZE, "%s%d", UIO_DEVICE_PREFIX, uio_idx);
 	map_f->uio_fd = open(map_f->uio_device_path, UIO_FILE_ACCESS);
 	if (map_f->uio_fd < 0)
 		return -UIO_RET_FILE_NOT_OPENED;
 
 	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, 0);
-	if(base == (void *) -1)
+	if(base == MAP_FAILED)
 		return -UIO_RET_MMAP_FAILED;
 
 	map_f->map_virt_addr = base;
+	map_f->offset = map_f->dev.maps[map_idx].offset;
 
 	return UIO_RET_SUCCESS;
 }
 
-void uio_device_close(struct map_file *map_f) {
+void uio_device_close(struct uio_map_file *map_f) {
 	if(map_f == NULL)
 		return;
 
@@ -161,8 +162,8 @@ void uio_device_close(struct map_file *map_f) {
 	memset(map_f->uio_device_path, '\0', UIO_CHAR_ARRAY_SIZE);
 }
 
-int uio_device_read(struct map_file *map_f, const unsigned long *addr, unsigned int *value) {
-	volatile unsigned int *read_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) {
+	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 
 	if(*addr % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
@@ -173,8 +174,8 @@ int uio_device_read(struct map_file *map_f, const unsigned long *addr, unsigned 
 	return UIO_RET_SUCCESS;
 }
 
-int uio_device_read_range(struct map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
-	volatile unsigned int *read_addr = map_f->map_virt_addr + (*addr/4);
+int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
+	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	int i = len / 4;
 
 	if(*addr % 4 != 0 || len % 4 != 0) {
@@ -188,8 +189,8 @@ int uio_device_read_range(struct map_file *map_f, const unsigned long *addr, uns
 	return UIO_RET_SUCCESS;
 }
 
-int uio_device_write(struct map_file *map_f, const unsigned long *addr, const unsigned int *value) {
-	volatile unsigned int *write_addr = (unsigned int *) map_f->map_virt_addr + (*addr/4);
+int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, const unsigned int *value) {
+	volatile unsigned int *write_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	unsigned int read_back;
 
 	if(*addr % 4 != 0) {
@@ -206,7 +207,7 @@ int uio_device_write(struct map_file *map_f, const unsigned long *addr, const un
 }
 
 int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, unsigned int *value) {
-	struct map_file map_f;
+	struct uio_map_file map_f;
 	int ret;
 
 	ret = uio_device_get(uio_idx, &map_f.dev);
@@ -225,7 +226,7 @@ int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *ad
 }
 
 int uio_write(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, const unsigned int *value) {
-	struct map_file map_f;
+	struct uio_map_file map_f;
 	int ret;
 
 	ret = uio_device_get(uio_idx, &map_f.dev);
@@ -274,6 +275,9 @@ int uio_device_find(char *name, struct uio_device *uio) {
 int uio_device_find_idx(char *name) {
 	struct uio_device uio;
 	int ret;
+
+	if(!strlen(name))
+		return -UIO_RET_EMPTY_STRING;
 
 	ret = uio_device_find(name, &uio);
 	if(ret < 0)
