@@ -175,7 +175,7 @@ int read_address_range(unsigned int uio_idx, unsigned int map_idx, const unsigne
 	return UIOMEM_RET_SUCCESS;
 }
 
-command_t str_to_cmd(char *string) {
+command_t str_to_cmd(const char *string) {
 	int i = 0, ret;
 	command_t cmd = UIOMEM_CMD_NOT_A_COMMAND;
 
