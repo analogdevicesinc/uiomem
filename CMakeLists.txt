@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(libuio
+project(libuiomem
         VERSION 0.0.1
         DESCRIPTION "Library and executable to communicate with UIO devices."
         LANGUAGES C)
@@ -7,47 +7,48 @@ set(CMAKE_C_STANDARD 11)
 include(cmake/compiler_flags.cmake)
 
 # Default variables ----------------------------------------------------------------------------------------------------
-set(UIO_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/uio")
-configure_file(${PROJECT_SOURCE_DIR}/include/uio-version.h.in
-        ${UIO_GENERATED_DIR}/uio-version.h
+set(UIO_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/uiomem")
+configure_file(${PROJECT_SOURCE_DIR}/include/uiomem-version.h.in
+        ${UIO_GENERATED_DIR}/uiomem-version.h
 )
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${PROJECT_SOURCE_DIR}/cmake")
 
 # uio library ----------------------------------------------------------------------------------------------------------
-add_library(uio
-        src/uio.c
+add_library(uiomem
+        src/uiomem.c
 )
-target_include_directories(uio
+target_include_directories(uiomem
         PRIVATE
         ${UIO_GENERATED_DIR}
         PUBLIC
         $<INSTALL_INTERFACE:include/uio>
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
 )
-set_target_properties(uio PROPERTIES
+set_target_properties(uiomem PROPERTIES
         VERSION ${PROJECT_VERSION}
         SOVERSION ${PROJECT_VERSION_MAJOR}
-        PUBLIC_HEADER "include/uio.h;${UIO_GENERATED_DIR}/uio-version.h"
+        PUBLIC_HEADER "include/uiomem.h;${UIO_GENERATED_DIR}/uiomem-version.h"
 )
 
 # uiomem executable ----------------------------------------------------------------------------------------------------
-add_executable(uiomem
-        uiomem.c
+add_executable(uiomem-exe
+        uiomem_exe.c
 )
-target_link_libraries(uiomem
-        uio
+target_link_libraries(uiomem-exe
+        uiomem
 )
-set_target_properties(uiomem
+set_target_properties(uiomem-exe
         PROPERTIES
         VERSION ${CMAKE_PROJECT_VERSION}
 )
+set_property(TARGET uiomem-exe PROPERTY OUTPUT_NAME uiomem)
 
 # Generate package for 'uiomem' and library ----------------------------------------------------------------------------
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 set(CPACK_PACKAGE_VENDOR "Analog Devices Inc.")
-set(CPACK_PACKAGE_CONTACT "Kim Clemensen Holdt <Kim.Holdt@analog.com>")
+set(CPACK_PACKAGE_CONTACT "Kim Holdt <Kim.Holdt@analog.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY ${PROJECT_DESCRIPTION})
 set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
 set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
@@ -66,35 +67,35 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "")
 
 #install(FILES LICENCE.pdf DESTINATION ${CMAKE_INSTALL_DOCDIR}/${PROJECT_NAME})
 #install(FILES CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/${PROJECT_NAME})
-install(TARGETS uio
-        EXPORT "uio-targets"
+install(TARGETS uiomem
+        EXPORT "uiomem-targets"
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/uio
 )
-install(TARGETS uiomem
+install(TARGETS uiomem-exe
         RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR}
 )
 
 # Generate package config for library ----------------------------------------------------------------------------------
-set(UIO_CMAKE_CONFIG_LOCATION "${CMAKE_INSTALL_LIBDIR}/cmake/uio")
+set(UIO_CMAKE_CONFIG_LOCATION "${CMAKE_INSTALL_LIBDIR}/cmake/uiomem")
 #set(UIO_CMAKE_CONFIG_LOCATION "share/cmake/uio")
 configure_package_config_file(
         "${PROJECT_SOURCE_DIR}/cmake/config.cmake.in"
-        "${UIO_GENERATED_DIR}/config/uio-config.cmake"
+        "${UIO_GENERATED_DIR}/config/uiomem-config.cmake"
         INSTALL_DESTINATION "${UIO_CMAKE_CONFIG_LOCATION}"
 )
 write_basic_package_version_file(
-        "${UIO_GENERATED_DIR}/config/uio-config-version.cmake"
+        "${UIO_GENERATED_DIR}/config/uiomem-config-version.cmake"
         VERSION "${CMAKE_PROJECT_VERSION}"
         COMPATIBILITY SameMajorVersion
 )
 install(FILES
-            "${UIO_GENERATED_DIR}/config/uio-config.cmake"
-            "${UIO_GENERATED_DIR}/config/uio-config-version.cmake"
+            "${UIO_GENERATED_DIR}/config/uiomem-config.cmake"
+            "${UIO_GENERATED_DIR}/config/uiomem-config-version.cmake"
         DESTINATION "${UIO_CMAKE_CONFIG_LOCATION}"
 )
-install(EXPORT "uio-targets"
+install(EXPORT "uiomem-targets"
         DESTINATION "${UIO_CMAKE_CONFIG_LOCATION}"
 )
 

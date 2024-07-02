@@ -9,11 +9,11 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
-#include "uio.h"
-#include "uio-version.h"
+#include "uiomem.h"
+#include "uiomem-version.h"
 
 /**
- * \file uio.c
+ * \file uiomem.c
  * \brief Base functions for locating and communicating with UIO devices.
  */
 

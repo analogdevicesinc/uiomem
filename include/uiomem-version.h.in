@@ -4,7 +4,7 @@
  */
 
 /**
- * \file uio-version.h
+ * \file uiomem-version.h
  * \brief Version string for library and binary.
  */
 

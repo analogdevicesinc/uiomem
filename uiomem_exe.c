@@ -4,7 +4,7 @@
  */
 
 /**
- * \file uiomem.c
+ * \file uiomem_exe.c
  * \brief Executable to communicate with UIO devices
  *
  * See function 'print_help()' for usage instructions.
@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
-#include "include/uio.h"
+#include "include/uiomem.h"
 
 typedef enum return_type {
 	UIOMEM_RET_SUCCESS = 0,

@@ -4,7 +4,7 @@
  */
 
 /**
- * \file uio.h
+ * \file uiomem.h
  * \brief Base functions for locating and communicating with UIO devices.
  */
 

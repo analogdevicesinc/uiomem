@@ -1,9 +1,9 @@
 @PACKAGE_INIT@
 
 ## Set PREFIX
-#set_and_check(uio_INCLUDE_DIR @CMAKE_INSTALL_PREFIX@/include/uio)
-#set_and_check(uio_LIBRARIES @CMAKE_INSTALL_PREFIX@/lib/libuio.so.0.0.1)
+#set_and_check(uio_INCLUDE_DIR @CMAKE_INSTALL_PREFIX@/include/uiomem)
+#set_and_check(uio_LIBRARIES @CMAKE_INSTALL_PREFIX@/lib/libuiomem.so.0.0.1)
 
-include("${CMAKE_CURRENT_LIST_DIR}/uio-targets.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/uiomem-targets.cmake")
 
 check_required_components("@PROJECT_NAME@")
