@@ -18,7 +18,7 @@
  */
 
 int uio_version_get_string(char *ver_str, int str_len) {
-	if(sizeof(UIO_VERSION) < str_len)
+	if(str_len < sizeof(UIO_VERSION))
 		return -UIO_RET_RANGE_ERROR;
 
 	strncpy(ver_str, UIO_VERSION, str_len);
