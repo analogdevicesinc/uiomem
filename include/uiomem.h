@@ -16,7 +16,7 @@
 #define UIO_SCLASS_SUFFIX 		"/maps/map"
 #define UIO_CHAR_ARRAY_SIZE		256U
 #define UIO_MAPS_MAX 			5U
-#define UIO_DEVS_MAX 			16U
+#define UIO_DEVS_MAX 			192U
 #define UIO_FILE_ACCESS 		O_RDWR /* | O_SYNC */
 
 typedef enum uio_return_type {
