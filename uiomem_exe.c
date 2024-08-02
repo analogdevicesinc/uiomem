@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <errno.h>
 #include "include/uiomem.h"
 
 typedef enum return_type {
@@ -26,6 +27,8 @@ typedef enum return_type {
 	UIOMEM_RET_SYSFS_READ_ERROR,
 	UIOMEM_RET_INTERNAL_ERROR,
 	UIOMEM_RET_RANGE_ERROR,
+	UIOMEM_RET_WRITE_ERROR,
+	UIOMEM_RET_READ_ERROR,
 	UIOMEM_RET_MAX
 } return_type_t;
 
@@ -85,6 +88,12 @@ void print_version() {
 		printf("provided version string too short\n");
 	}
 	printf("uiomem version: %s\n", ver_string);
+}
+
+void print_lib_error(int err) {
+	char err_str[UIO_CHAR_ARRAY_SIZE];
+	uio_error_get_string(err, err_str, UIO_CHAR_ARRAY_SIZE);
+	printf("%s", err_str);
 }
 
 void print_device(struct uio_device *dev) {
@@ -152,7 +161,7 @@ int read_address_range(unsigned int uio_idx, unsigned int map_idx, const unsigne
 
 	ret = uio_device_open(&map_f, uio_idx, map_idx);
 	if(ret == -UIO_RET_FILE_NOT_OPENED)  {
-		printf("error: could not open file /dev/uio%d.", uio_idx);
+		print_lib_error(ret);
 		return -UIOMEM_RET_DEVICE_NOT_FOUND;
 	}
 
@@ -328,14 +337,28 @@ int main(int argc, char **argv) {
 	}
 
 	if(!write) {
-		uio_read(uio_idx, map_idx, &target_addr, &value);
+		ret = uio_read(uio_idx, map_idx, &target_addr, &value);
+		if (ret) {
+			print_lib_error(ret);
+			exit(-UIOMEM_RET_READ_ERROR);
+		}
+
 		if(!print_val_only)
 			printf("from addr: 0x%lx (finite addr: 0x%lx) \tread: 0x%x\n", target_addr, finite_addr, value);
 		else
 			printf("0x%x\n", value);
 	} else {
-		uio_write(uio_idx, map_idx, &target_addr, &value);
-		uio_read(uio_idx, map_idx, &target_addr, &read_back);
+		ret = uio_write(uio_idx, map_idx, &target_addr, &value);
+		if (ret) {
+			print_lib_error(ret);
+			exit(-UIOMEM_RET_WRITE_ERROR);
+		}
+
+		ret = uio_read(uio_idx, map_idx, &target_addr, &read_back);
+		if (ret) {
+			print_lib_error(ret);
+			exit(-UIOMEM_RET_READ_ERROR);
+		}
 
 		if(!print_val_only) {
 			printf("to addr: 0x%lx (finite addr: 0x%lx) \twrite: 0x%x\n", target_addr, finite_addr, value);
@@ -344,6 +367,7 @@ int main(int argc, char **argv) {
 			printf("0x%x\n", read_back);
 	}
 
+error:
     return ret;
 }
 

@@ -28,6 +28,7 @@ typedef enum uio_return_type {
 	UIO_RET_NULLPTR,
 	UIO_RET_RANGE_ERROR,
 	UIO_RET_FILE_UNAVAILABLE,
+	UIO_RET_FILE_UNREADABLE,
 	UIO_RET_DEVICE_NOT_FOUND,
 	UIO_RET_EMPTY_STRING,
 	UIO_RET_MAX
@@ -71,6 +72,17 @@ struct uio_map_file {
 };
 
 /**
+ * \fn uio_error_get_string
+ * \brief Obtain an informative error string to print
+ * \param error [in] Library error code to get error string for
+ * \param str [out] Char array for returning the error string
+ * \param len [in] Length of \p str
+ * \return 0 Success
+ * \return -1 Unknown error
+ */
+int uio_error_get_string(int error, char *str, unsigned int len);
+
+/**
  * \fn uio_version_get_string
  * \brief Will provide a version string in the format 'x.y.z'
  * \param ver_str [out] Char array for version string.
@@ -86,7 +98,8 @@ int uio_version_get_string(char *ver_str, int str_len);
  * \param uio_idx [in] Index of UIO to get information about
  * \param dev [out] Pointer to where the UIO information should be stored
  * \return UIO_RET_SUCCESS on success
- * \return -UIO_RET_FILE_UNAVAILABLE sysfs read error
+ * \return -UIO_RET_FILE_UNAVAILABLE sysfs file error
+ * \return -UIO_RET_FILE_UNREADABLE sysfs read error
  * \return -UIO_RET_NULLPTR \p device was NULL
  */
 int uio_device_get(unsigned int uio_idx, struct uio_device *dev);

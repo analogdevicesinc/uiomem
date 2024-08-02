@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <errno.h>
 #include "uiomem.h"
 #include "uiomem-version.h"
 
@@ -38,7 +39,7 @@ int uio_get_var(char *dir_path, char *var_name, char *dest) {
 		return -UIO_RET_FILE_UNAVAILABLE;
 
 	if(fgets(dest, UIO_CHAR_ARRAY_SIZE, fd) == NULL)
-		return -UIO_RET_FILE_UNAVAILABLE;
+		return -UIO_RET_FILE_UNREADABLE;
 
 	fclose(fd);
 
@@ -284,4 +285,36 @@ int uio_device_find_idx(char *name) {
 		return ret;
 
 	return uio.idx;
+}
+
+int uio_error_get_string(int ret, char *str, unsigned int len) {
+	char const *err_str;
+
+	ret = abs(ret);
+	if (ret >= UIO_RET_MAX)
+		return -1;
+
+	/* TODO Cover all errors */
+	switch (ret) {
+		case UIO_RET_FILE_NOT_OPENED:
+			err_str = strerror(errno);
+			snprintf(str, len, "could not open file: %s\n", err_str);
+			break;
+		case UIO_RET_MMAP_FAILED:
+			err_str = strerror(errno);
+			snprintf(str, len, "could map memory: %s\n", err_str);
+			break;
+		case UIO_RET_FILE_UNAVAILABLE:
+			err_str = strerror(errno);
+			snprintf(str, len, "could not open file: %s\n", err_str);
+			break;
+		case UIO_RET_FILE_UNREADABLE:
+			snprintf(str, len, "could not read from sysfs uio file\n");
+			break;
+		default:
+			printf("unknown libuiomem error: %d\n", ret);
+			break;
+	}
+
+	return 0;
 }
