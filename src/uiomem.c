@@ -141,7 +141,9 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 	if (map_f->uio_fd < 0)
 		return -UIO_RET_FILE_NOT_OPENED;
 
-	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, 0);
+	/* UIO devices use the page offset as a map selector, therefore we use `map_idx * getpagesize()`
+	 * as the offset. */
+	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, map_idx * getpagesize());
 	if(base == MAP_FAILED)
 		return -UIO_RET_MMAP_FAILED;
 

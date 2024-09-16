@@ -40,9 +40,9 @@ typedef enum uio_return_type {
  */
 struct uio_map {
 	char name[UIO_CHAR_ARRAY_SIZE];
-	unsigned long int addr;
-	unsigned long int size;
-	unsigned long int offset;
+	unsigned long int addr; /**< Physical address */
+	unsigned long int size; /**< Size of map */
+	unsigned long int offset; /**< Page offset from start of UIO map */
 };
 
 /**
