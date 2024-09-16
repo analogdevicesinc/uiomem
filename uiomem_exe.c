@@ -178,6 +178,9 @@ int read_address_range(unsigned int uio_idx, unsigned int map_idx, const unsigne
 			printf("\n");
 	}
 
+	if(i % 4 != 3)
+		printf("\n");
+
 	free(cache);
 	uio_device_close(&map_f);
 
