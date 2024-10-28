@@ -168,6 +168,9 @@ void uio_device_close(struct uio_map_file *map_f) {
 int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) {
 	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 
+    if (map_f->map_len < *addr)
+        return -UIO_RET_ACCESS_RANGE_ERROR;
+
 	if(*addr % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
 	}
@@ -181,7 +184,10 @@ int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr,
 	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	int i = len / 4;
 
-	if(*addr % 4 != 0 || len % 4 != 0) {
+    if (map_f->map_len < *addr + len)
+        return -UIO_RET_ACCESS_RANGE_ERROR;
+
+    if(*addr % 4 != 0 || len % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
 	}
 
@@ -196,7 +202,10 @@ int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, cons
 	volatile unsigned int *write_addr = map_f->map_virt_addr + map_f->offset + *addr;
 	unsigned int read_back;
 
-	if(*addr % 4 != 0) {
+    if (map_f->map_len < *addr)
+        return -UIO_RET_ACCESS_RANGE_ERROR;
+
+    if(*addr % 4 != 0) {
 		return -UIO_RET_ADDRESS_UNALIGNED;
 	}
 
@@ -315,6 +324,9 @@ int uio_error_get_string(int ret, char *str, unsigned int len) {
 			break;
 		case UIO_RET_WRITE_ERROR:
 			snprintf(str, len, "read back value does not match the written value\n");
+			break;
+		case UIO_RET_ACCESS_RANGE_ERROR:
+			snprintf(str, len, "address provided is outside a map range\n");
 			break;
 		default:
 			printf("unknown libuiomem error: %d\n", ret);

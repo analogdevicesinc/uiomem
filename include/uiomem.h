@@ -25,6 +25,7 @@ typedef enum uio_return_type {
 	UIO_RET_MMAP_FAILED,
 	UIO_RET_ADDRESS_UNALIGNED,
 	UIO_RET_WRITE_ERROR,
+	UIO_RET_ACCESS_RANGE_ERROR,
 	UIO_RET_NULLPTR,
 	UIO_RET_RANGE_ERROR,
 	UIO_RET_FILE_UNAVAILABLE,
@@ -164,6 +165,7 @@ void uio_device_close(struct uio_map_file *map_f);
  * \param value [out] Pointer to store read value
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
+ * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) ;
 
@@ -176,6 +178,7 @@ int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsig
  * \param dst [out] Pointer to store read values
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr or \p len not 4-byte aligned.
+ * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst);
 
@@ -188,6 +191,7 @@ int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr,
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
  * \return -UIO_RET_WRITE_ERROR Read-back post write didn't match.
+ * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, const unsigned int *value);
 
@@ -202,6 +206,7 @@ int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, cons
  * \param value [out] Pointer to store read value
  * \return UIO_RET_SUCCESS on success * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED Address not 4-byte aligned.
+ * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, unsigned int *value);
 
@@ -217,6 +222,7 @@ int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *ad
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_ADDRESS_UNALIGNED Address not 4-byte aligned.
  * \return -UIO_RET_WRITE_ERROR Read-back post write didn't match.
+ * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_write(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, const unsigned int *value);
 
