@@ -313,6 +313,9 @@ int uio_error_get_string(int ret, char *str, unsigned int len) {
 		case UIO_RET_FILE_UNREADABLE:
 			snprintf(str, len, "could not read from sysfs uio file\n");
 			break;
+		case UIO_RET_WRITE_ERROR:
+			snprintf(str, len, "read back value does not match the written value\n");
+			break;
 		default:
 			printf("unknown libuiomem error: %d\n", ret);
 			break;
