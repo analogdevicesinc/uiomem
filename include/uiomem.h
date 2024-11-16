@@ -137,6 +137,17 @@ int uio_device_find(char *name, struct uio_device *uio);
 int uio_device_find_idx(char *name);
 
 /**
+ * \fn uio_device_find_by_address
+ * \brief Look for a UIO device with the provided finite address
+ * \param addr [in] finite address
+ * \param uio  [out] Pointer to store found UIO
+ * \param map_idx [out] Pointer to store found UIO map index
+ * \return UIO_RET_SUCCESS on success
+ * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
+ */
+int uio_device_find_by_address(unsigned long addr, struct uio_device *uio, unsigned int *map_idx);
+
+/**
  * \fn uio_device_open
  * \brief Open the specified UIO device
  * \param map_f [out] Data structure for the UIO map

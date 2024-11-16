@@ -63,10 +63,12 @@ struct cmd_entry cmd_map[] = {
 #define UIOMEM_CMD_MAP_SIZE (sizeof(cmd_map) / sizeof(struct cmd_entry))
 
 void print_help() {
+	printf("uiomem [vhlp] [r { range }] { address } { data }\n");
 	printf("uiomem [vhlp] [r { range }] { dev } { map } { address } { data }\n");
 	printf("  dev     : uio index (may be omitted if only one exists)\n");
 	printf("  map     : map index within uio device (may be omitted if only one exists)\n");
-	printf("  address : memory address within UIO range (format: 0x12345678)\n");
+	printf("  address : (form 1) finite memory address (format: 0x12345678)\n");
+	printf("          : (form 2) memory address within UIO range (format: 0x12345678)\n");
 	printf("  data    : data to be written\n");
 	printf("\n");
 	printf("  note: will only work on 32-bit aligned addresses and 32-bit registers\n");
@@ -251,8 +253,7 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 			default:
 				if(*lower == 0)
 					*lower = i;
-				else if(*upper < i)
-					*upper = i;
+				*upper = i;
 				break;
 		}
 	}
@@ -265,19 +266,26 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 	return UIOMEM_RET_SUCCESS;
 }
 
-void check_arg_length(unsigned int start, unsigned int end) {
-	unsigned int args = end - start;
+static int check_arg_length(unsigned int start, unsigned int end) {
+	unsigned int args;
+       
+	if (start == 0 && end == 0)
+		args = 0;
+	else
+		args = end - start + 1;
 
-	if (args < 2) {
+	if (args < 1) {
 		printf("error: too few args\n\n");
 		print_help();
 		exit(-UIOMEM_RET_TOO_FEW_ARGS);
 	}
-	if (args > 3) {
+	if (args > 4) {
 		printf("error: too many args\n\n");
 		print_help();
 		exit(-UIOMEM_RET_TOO_MANY_ARGS);
 	}
+
+	return args;
 }
 
 int main(int argc, char **argv) {
@@ -286,47 +294,64 @@ int main(int argc, char **argv) {
 	unsigned int uio_idx, map_idx, value;
 	unsigned long target_addr, finite_addr;
 	unsigned int read_back;
-	unsigned int lower_arg, upper_arg;
+	unsigned int lower_arg, upper_arg, arg, num_args;
 	bool write;
 
 	ret = parse_args(argc, argv, &lower_arg, &upper_arg);
 	if (ret < 0)
 		exit(ret);
 
-	check_arg_length(lower_arg, upper_arg);
-	write = (upper_arg == lower_arg + 3);
+	num_args = check_arg_length(lower_arg, upper_arg);
+	write = num_args % 2 == 0;
+	arg = lower_arg;
 
-	uio_idx = strtoul(argv[lower_arg],NULL,0);
-	if(uio_idx >= UIO_DEVS_MAX){
-		printf("error: exceeds max number of uios (%d)\n", UIO_DEVS_MAX);
-		return -UIOMEM_RET_RANGE_ERROR;
+	if (num_args > 2) {
+		uio_idx = strtoul(argv[arg++],NULL,0);
+		if(uio_idx >= UIO_DEVS_MAX){
+			printf("error: exceeds max number of uios (%d)\n", UIO_DEVS_MAX);
+			return -UIOMEM_RET_RANGE_ERROR;
+		}
+
+		map_idx = strtoul(argv[arg++],NULL,0);
+		if(map_idx >= UIO_MAPS_MAX){
+			printf("error: exceeds max number of uio maps (%d)\n", UIO_MAPS_MAX);
+			return -UIOMEM_RET_RANGE_ERROR;
+		}
 	}
 
-	map_idx = strtoul(argv[lower_arg + 1],NULL,0);
-	if(map_idx >= UIO_MAPS_MAX){
-		printf("error: exceeds max number of uio maps (%d)\n", UIO_MAPS_MAX);
-		return -UIOMEM_RET_RANGE_ERROR;
-	}
-
-	target_addr = strtoul(argv[lower_arg + 2],NULL,0);
-	if(write)
-		value = strtoul(argv[upper_arg],NULL,0);
-
+	target_addr = strtoul(argv[arg++],NULL,0);
 	if(target_addr % 4 != 0) {
 		printf("error: address 0x%lx must be u32 (4 bytes) aligned.\n", target_addr);
 		exit(-UIOMEM_RET_ADDR_ALIGN);
 	}
 
-	ret = uio_device_get(uio_idx, &uio_dev);
-	if (ret == -1) {
-		printf("error: could not find uio device at index: %d\n", uio_idx);
-		exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
-	} else if (ret == -2) {
-		printf("error: could not read from uio device at index: %d\n", uio_idx);
-		exit(-UIOMEM_RET_SYSFS_READ_ERROR);
-	}
+	if(write)
+		value = strtoul(argv[arg],NULL,0);
 
-	finite_addr = uio_dev.maps[map_idx].addr + uio_dev.maps[map_idx].offset + target_addr;
+	/* If target_addr is a finite address, find the uio device */
+	if(num_args <= 2) {
+		finite_addr = target_addr;
+
+		ret = uio_device_find_by_address(finite_addr, &uio_dev, &map_idx);
+		if (ret < 0) {
+			printf("error: could not find uio device for address: %d\n", finite_addr);
+			exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+		}
+
+		target_addr = finite_addr - uio_dev.maps[map_idx].addr - uio_dev.maps[map_idx].offset;
+		uio_idx = uio_dev.idx;
+	} else {
+		ret = uio_device_get(uio_idx, &uio_dev);
+		if (ret == -1) {
+			printf("error: could not find uio device at index: %d\n", uio_idx);
+			exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+		} else if (ret == -2) {
+			printf("error: could not read from uio device at index: %d\n", uio_idx);
+			exit(-UIOMEM_RET_SYSFS_READ_ERROR);
+		}
+
+		finite_addr = uio_dev.maps[map_idx].addr + uio_dev.maps[map_idx].offset + target_addr;
+	}
 
 	if(read_range) {
 		if(read_range_size > uio_dev.maps[map_idx].size) {

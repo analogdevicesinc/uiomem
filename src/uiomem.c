@@ -298,6 +298,39 @@ int uio_device_find_idx(char *name) {
 	return uio.idx;
 }
 
+int uio_device_find_by_address(unsigned long addr, struct uio_device *uio,
+			       unsigned int *map_idx) {
+	int cnt, i, j, ret = -UIO_RET_DEVICE_NOT_FOUND;
+	struct uio_device *uio_list, *list_elem;
+	size_t mem_size = sizeof(struct uio_device) * UIO_DEVS_MAX;
+
+	uio_list = malloc(mem_size);
+
+	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
+	if(cnt == 0)
+		return -UIO_RET_DEVICE_NOT_FOUND;
+	else if(cnt < 0)
+		return cnt;
+
+	for(i = 0; i < cnt; ++i) {
+		list_elem = uio_list+i;
+		for(j = 0; j < list_elem->no_maps; j++) {
+			if(addr >= list_elem->maps[j].addr + list_elem->maps[j].offset &&
+			   addr < list_elem->maps[j].addr + list_elem->maps[j].size) {
+				memcpy(uio, list_elem, sizeof(*uio));
+				*map_idx = j;
+				ret = UIO_RET_SUCCESS;
+				goto done;
+			}
+		}
+	}
+
+done:
+	free(uio_list);
+
+	return ret;
+}
+
 int uio_error_get_string(int ret, char *str, unsigned int len) {
 	char const *err_str;
 

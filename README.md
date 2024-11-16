@@ -53,7 +53,14 @@ The binary can, aside reading and writing addresses, do the following:
 
 ### Read example
 
-The format is: `uiomem <uio> <map> <offset>`
+(form 1) The format is: `uiomem <address>`
+
+```commandline
+root@samana-on-styx:~# uiomem 0x20000000 
+from addr: 0x0 (finite addr: 0x20000000)        read: 0x12345678
+```
+
+(form 2) The format is: `uiomem <uio> <map> <address>`
 
 ```commandline
 root@samana-on-styx:~# uiomem 1 0 0x0 
@@ -62,6 +69,16 @@ from addr: 0x0 (finite addr: 0x20000000)        read: 0x12345678
 
 ### Read range example
 
+(form 1)
+```commandline
+uiomem -r 0x40 0x20000000
+addr 0x0000: 0x00000021 0x00000022 0x00000023 0x00000024
+addr 0x0010: 0x00000002 0x00000000 0x00000000 0x00000000
+addr 0x0020: 0x00000003 0x00000000 0x00000000 0x00000000
+addr 0x0030: 0x00000004 0x00000000 0x00000000 0x00000000
+```
+
+(form 2)
 ```commandline
 uiomem -r 0x40 1 0 0x0
 addr 0x0000: 0x00000021 0x00000022 0x00000023 0x00000024
