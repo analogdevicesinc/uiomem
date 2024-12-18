@@ -19,6 +19,11 @@
 #define UIO_DEVS_MAX 			512U
 #define UIO_FILE_ACCESS 		O_RDWR /* | O_SYNC */
 
+#ifdef __cplusplus
+#include <cstddef>
+extern "C" {
+#endif
+
 typedef enum uio_return_type {
 	UIO_RET_SUCCESS = 0,
 	UIO_RET_FILE_NOT_OPENED,
@@ -236,5 +241,9 @@ int uio_read(unsigned int uio_idx, unsigned int map_idx, const unsigned long *ad
  * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
 int uio_write(unsigned int uio_idx, unsigned int map_idx, const unsigned long *addr, const unsigned int *value);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif //UIOMEM_UIO_H

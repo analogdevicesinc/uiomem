@@ -2,9 +2,10 @@ cmake_minimum_required(VERSION 3.22)
 project(libuiomem
         VERSION 0.0.3
         DESCRIPTION "Library and executable to communicate with UIO devices."
-        LANGUAGES C)
+        LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)
 include(cmake/compiler_flags.cmake)
+option(BUILD_TESTS "Build test suite" OFF)
 
 # Default variables ----------------------------------------------------------------------------------------------------
 set(UIO_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/uiomem")
@@ -59,7 +60,7 @@ set(CPACK_GENERATOR "TGZ;DEB")
 set(CPACK_SOURCE_GENERATOR "TGZ;ZIP")
 set(CPACK_THREADS 0)
 set(CPACK_PACKAGE_CHECKSUM MD5)
-set(CPACK_SOURCE_IGNORE_FILES "/.git/;.swp\$;.#;/#;/Jenkinsfile;/lib/;/.*build.*/;/scripts/;/dev/;/jenkins/;")
+set(CPACK_SOURCE_IGNORE_FILES ".swp\$;.#;/#;/.*build.*/;/scripts/;/cicd/;/\\..*;")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
 
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://www.analog.com")
@@ -76,6 +77,11 @@ install(TARGETS uiomem
 install(TARGETS uiomem-exe
         RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR}
 )
+
+# Add tests ------------------------------------------------------------------------------------------------------------
+if(BUILD_TESTS AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    add_subdirectory(tests)
+endif()
 
 # Generate package config for library ----------------------------------------------------------------------------------
 set(UIO_CMAKE_CONFIG_LOCATION "${CMAKE_INSTALL_LIBDIR}/cmake/uiomem")

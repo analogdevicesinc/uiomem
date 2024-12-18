@@ -133,3 +133,16 @@ In library:
 * `uio_read()`
 * `uio_write()`
 
+# Tests
+After building, run the tests by executing the following command:
+
+```commandline
+ctest <build-dir>/tests
+```
+
+## Failed test reproduction
+Some tests have randomised inputs using a seed. To reproduce a test with a given seed, run the following command:
+
+```commandline
+<build-dir>/tests/unittests/tests --rng-seed <seed> 
+``` 
