@@ -377,7 +377,7 @@ int main(int argc, char **argv) {
 			printf("0x%x\n", value);
 	} else {
 		ret = uio_write(uio_idx, map_idx, &target_addr, &value);
-		if (ret == -UIOMEM_RET_WRITE_ERROR) {
+		if (ret == -UIO_RET_WRITE_ERROR) {
             print_lib_error(ret);
         } else if (ret) {
 			print_lib_error(ret);
