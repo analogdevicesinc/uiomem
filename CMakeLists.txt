@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(libuiomem
-        VERSION 0.0.2
+        VERSION 0.0.3
         DESCRIPTION "Library and executable to communicate with UIO devices."
         LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
