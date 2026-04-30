@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <errno.h>
+#include <stdint.h>
 #include "uiomem.h"
 #include "uiomem-version.h"
 
@@ -177,30 +178,56 @@ void uio_device_close(struct uio_map_file *map_f) {
 }
 
 int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsigned int *value) {
-	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
+	volatile unsigned int *read_addr;
+	unsigned long eff_addr;
 
-    if (map_f->map_len < *addr)
-        return -UIO_RET_ACCESS_RANGE_ERROR;
-
-	if(*addr % 4 != 0) {
+	if(*addr % 4 != 0)
 		return -UIO_RET_ADDRESS_UNALIGNED;
-	}
 
+	/* Check for overflow in offset + addr */
+	if(map_f->offset > SIZE_MAX - *addr)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	eff_addr = map_f->offset + *addr;
+
+	/* Check for overflow in (offset + addr) + sizeof(uint) */
+	if(eff_addr > SIZE_MAX - sizeof(unsigned int))
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	/* Bounds check: the full effective access must fit within the mapped region */
+	if(eff_addr + sizeof(unsigned int) > map_f->map_len)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	read_addr = (volatile unsigned int *)((volatile char *)map_f->map_virt_addr + eff_addr);
 	*value = *read_addr;
 
 	return UIO_RET_SUCCESS;
 }
 
 int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
-	volatile unsigned int *read_addr = map_f->map_virt_addr + map_f->offset + *addr;
-	int i = len / 4;
+	volatile unsigned int *read_addr;
+	unsigned long eff_addr;
+	int i;
 
-    if (map_f->map_len < *addr + len)
-        return -UIO_RET_ACCESS_RANGE_ERROR;
-
-    if(*addr % 4 != 0 || len % 4 != 0) {
+	if(*addr % 4 != 0 || len % 4 != 0)
 		return -UIO_RET_ADDRESS_UNALIGNED;
-	}
+
+	/* Check for overflow in offset + addr */
+	if(map_f->offset > SIZE_MAX - *addr)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	eff_addr = map_f->offset + *addr;
+
+	/* Check for overflow in (offset + addr) + len */
+	if(len > SIZE_MAX - eff_addr)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	/* Bounds check: the full effective access must fit within the mapped region */
+	if(eff_addr + len > map_f->map_len)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	read_addr = (volatile unsigned int *)((volatile char *)map_f->map_virt_addr + eff_addr);
+	i = len / 4;
 
 	/* We use a loop here, instead of memcpy, to preserve the "volatile" qualifier and copy 32 bits per transaction */
 	while(i--)
@@ -210,16 +237,28 @@ int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr,
 }
 
 int uio_device_write(struct uio_map_file *map_f, const unsigned long *addr, const unsigned int *value) {
-	volatile unsigned int *write_addr = map_f->map_virt_addr + map_f->offset + *addr;
+	volatile unsigned int *write_addr;
 	unsigned int read_back;
+	unsigned long eff_addr;
 
-    if (map_f->map_len < *addr)
-        return -UIO_RET_ACCESS_RANGE_ERROR;
-
-    if(*addr % 4 != 0) {
+	if(*addr % 4 != 0)
 		return -UIO_RET_ADDRESS_UNALIGNED;
-	}
 
+	/* Check for overflow in offset + addr */
+	if(map_f->offset > SIZE_MAX - *addr)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	eff_addr = map_f->offset + *addr;
+
+	/* Check for overflow in (offset + addr) + sizeof(uint) */
+	if(eff_addr > SIZE_MAX - sizeof(unsigned int))
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	/* Bounds check: the full effective access must fit within the mapped region */
+	if(eff_addr + sizeof(unsigned int) > map_f->map_len)
+		return -UIO_RET_ACCESS_RANGE_ERROR;
+
+	write_addr = (volatile unsigned int *)((volatile char *)map_f->map_virt_addr + eff_addr);
 	*write_addr = *value;
 	read_back = *write_addr;
 
