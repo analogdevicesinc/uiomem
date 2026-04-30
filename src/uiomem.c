@@ -313,12 +313,17 @@ int uio_device_find(char *name, struct uio_device *uio) {
 	size_t str_len = strlen(name);
 
 	uio_list = malloc(mem_size);
+	if(uio_list == NULL)
+		return -UIO_RET_NULLPTR;
 
 	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
-	if(cnt == 0)
+	if(cnt == 0) {
+		free(uio_list);
 		return -UIO_RET_DEVICE_NOT_FOUND;
-	else if(cnt < 0)
+	} else if(cnt < 0) {
+		free(uio_list);
 		return cnt;
+	}
 
 	for(idx = 0; idx < cnt; ++idx) {
 		list_elem = uio_list+idx;
@@ -355,12 +360,17 @@ int uio_device_find_by_address(unsigned long addr, struct uio_device *uio,
 	size_t mem_size = sizeof(struct uio_device) * UIO_DEVS_MAX;
 
 	uio_list = malloc(mem_size);
+	if(uio_list == NULL)
+		return -UIO_RET_NULLPTR;
 
 	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
-	if(cnt == 0)
+	if(cnt == 0) {
+		free(uio_list);
 		return -UIO_RET_DEVICE_NOT_FOUND;
-	else if(cnt < 0)
+	} else if(cnt < 0) {
+		free(uio_list);
 		return cnt;
+	}
 
 	for(i = 0; i < cnt; ++i) {
 		list_elem = uio_list+i;
