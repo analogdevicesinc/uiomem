@@ -116,6 +116,10 @@ void print_device_list() {
 	size_t mem_size = sizeof(struct uio_device) * UIO_DEVS_MAX;
 
 	dev_list = malloc(mem_size);
+	if(dev_list == NULL) {
+		printf("error: memory allocation failed\n");
+		exit(-UIOMEM_RET_INTERNAL_ERROR);
+	}
 	memset(dev_list, '\0', mem_size);
 
 	dev_cnt = uio_device_list(dev_list, UIO_DEVS_MAX);
@@ -235,6 +239,10 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 				print_val_only = true;
 				break;
 			case UIOMEM_CMD_DEVICE_INDEX:
+				if(i + 1 >= argc) {
+					printf("error: -f requires a device name argument\n");
+					exit(-UIOMEM_RET_TOO_FEW_ARGS);
+				}
 				ret = find_device(argv[++i]);
 				if(ret >= 0) {
 					exit(ret);
@@ -243,6 +251,10 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 					exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
 				}
 			case UIOMEM_CMD_READ_RANGE:
+				if(i + 1 >= argc) {
+					printf("error: -r requires a range argument\n");
+					exit(-UIOMEM_RET_TOO_FEW_ARGS);
+				}
 				read_range = true;
 				read_range_size = strtoul(argv[++i], NULL, 0);
 				if(read_range_size % 4 != 0) {
@@ -334,7 +346,7 @@ int main(int argc, char **argv) {
 
 		ret = uio_device_find_by_address(finite_addr, &uio_dev, &map_idx);
 		if (ret < 0) {
-			printf("error: could not find uio device for address: %d\n", finite_addr);
+			printf("error: could not find uio device for address: 0x%lx\n", finite_addr);
 			exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
 		}
 
@@ -397,7 +409,6 @@ int main(int argc, char **argv) {
 			printf("0x%x\n", read_back);
 	}
 
-error:
     return ret;
 }
 
