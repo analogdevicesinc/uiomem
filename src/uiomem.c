@@ -138,6 +138,7 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 	if(map_idx >= UIO_MAPS_MAX || map_idx >= map_f->dev.no_maps)
 		return -UIO_RET_RANGE_ERROR;
 
+	map_f->uio_fd = -1;
 	map_f->map_len = map_f->dev.maps[map_idx].size;
 	map_f->map_idx = map_idx;
 
@@ -149,8 +150,11 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 	/* UIO devices use the page offset as a map selector, therefore we use `map_idx * getpagesize()`
 	 * as the offset. */
 	base = mmap(0, map_f->map_len, PROT_READ | PROT_WRITE, MAP_SHARED, map_f->uio_fd, map_idx * getpagesize());
-	if(base == MAP_FAILED)
+	if(base == MAP_FAILED) {
+		close(map_f->uio_fd);
+		map_f->uio_fd = -1;
 		return -UIO_RET_MMAP_FAILED;
+	}
 
 	map_f->map_virt_addr = base;
 	map_f->offset = map_f->dev.maps[map_idx].offset;
@@ -162,11 +166,13 @@ void uio_device_close(struct uio_map_file *map_f) {
 	if(map_f == NULL)
 		return;
 
-	close(map_f->uio_fd);
-	munmap((void *) map_f->map_virt_addr, map_f->map_len);
+	if(map_f->uio_fd >= 0)
+		close(map_f->uio_fd);
+	if(map_f->map_virt_addr != NULL)
+		munmap((void *) map_f->map_virt_addr, map_f->map_len);
 	map_f->map_virt_addr = NULL;
 	map_f->map_idx = 0;
-	map_f->uio_fd = 0;
+	map_f->uio_fd = -1;
 	memset(map_f->uio_device_path, '\0', UIO_CHAR_ARRAY_SIZE);
 }
 
