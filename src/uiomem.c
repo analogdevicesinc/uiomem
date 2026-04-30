@@ -38,8 +38,10 @@ int uio_get_var(char *dir_path, char *var_name, char *dest) {
 	if (fd == NULL)
 		return -UIO_RET_FILE_UNAVAILABLE;
 
-	if(fgets(dest, UIO_CHAR_ARRAY_SIZE, fd) == NULL)
+	if(fgets(dest, UIO_CHAR_ARRAY_SIZE, fd) == NULL) {
+		fclose(fd);
 		return -UIO_RET_FILE_UNREADABLE;
+	}
 
 	fclose(fd);
 
