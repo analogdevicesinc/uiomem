@@ -327,7 +327,8 @@ int uio_device_find(char *name, struct uio_device *uio) {
 
 	for(idx = 0; idx < cnt; ++idx) {
 		list_elem = uio_list+idx;
-		if(!strncmp(list_elem->name, name, str_len)) {
+		if(strlen(list_elem->name) == str_len &&
+		   !strncmp(list_elem->name, name, str_len)) {
 			memcpy(uio, list_elem, sizeof(*uio));
 			ret = UIO_RET_SUCCESS;
 			break;
