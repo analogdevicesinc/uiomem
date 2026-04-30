@@ -135,6 +135,9 @@ int uio_device_open(struct uio_map_file *map_f, unsigned int uio_idx, unsigned i
 	if(map_f == NULL)
 		return -UIO_RET_NULLPTR;
 
+	if(map_idx >= UIO_MAPS_MAX || map_idx >= map_f->dev.no_maps)
+		return -UIO_RET_RANGE_ERROR;
+
 	map_f->map_len = map_f->dev.maps[map_idx].size;
 	map_f->map_idx = map_idx;
 
