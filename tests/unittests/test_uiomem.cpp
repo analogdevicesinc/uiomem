@@ -97,6 +97,24 @@ TEST_CASE("uio_device_read", "[library_api]") {
         }
     }
 
+    SECTION("Err: NULL map_f") {
+        REQUIRE(uio_device_read(nullptr, &addr, &value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL addr") {
+        REQUIRE(uio_device_read(&map_f[0], nullptr, &value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL value") {
+        REQUIRE(uio_device_read(&map_f[0], &addr, nullptr) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL map_virt_addr") {
+        struct uio_map_file mf;
+        setup_map_file(&mf, nullptr, TEST_MEM_SIZE);
+        REQUIRE(uio_device_read(&mf, &addr, &value) == -UIO_RET_NULLPTR);
+    }
+
     SECTION("Err: access range error") {
         addr = TEST_MEM_SIZE;
         REQUIRE(uio_device_read(&map_f[0], &addr, &value) == -UIO_RET_ACCESS_RANGE_ERROR);
@@ -234,6 +252,25 @@ TEST_CASE("uio_device_read_range", "[library_api]") {
         }
     }
 
+    SECTION("Err: NULL map_f") {
+        REQUIRE(uio_device_read_range(nullptr, &addr, range, value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL addr") {
+        REQUIRE(uio_device_read_range(&map_f[0], nullptr, range, value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL dst") {
+        REQUIRE(uio_device_read_range(&map_f[0], &addr, range, nullptr) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL map_virt_addr") {
+        unsigned int dst[4] = {0};
+        struct uio_map_file mf;
+        setup_map_file(&mf, nullptr, TEST_MEM_SIZE);
+        REQUIRE(uio_device_read_range(&mf, &addr, range, dst) == -UIO_RET_NULLPTR);
+    }
+
     SECTION("Err: access range error") {
         range = TEST_MEM_SIZE;
         REQUIRE(uio_device_read_range(&map_f[0], &addr, range, value) == -UIO_RET_ACCESS_RANGE_ERROR);
@@ -339,6 +376,24 @@ TEST_CASE("uio_device_write", "[library_api]") {
         for(i = 0U; i < UIO_MAPS_MAX; ++i) {
             REQUIRE(uio_device_write(&map_f[i], &addr, &test_value) == -UIO_RET_ADDRESS_UNALIGNED);
         }
+    }
+
+    SECTION("Err: NULL map_f") {
+        REQUIRE(uio_device_write(nullptr, &addr, &test_value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL addr") {
+        REQUIRE(uio_device_write(&map_f[0], nullptr, &test_value) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL value") {
+        REQUIRE(uio_device_write(&map_f[0], &addr, nullptr) == -UIO_RET_NULLPTR);
+    }
+
+    SECTION("Err: NULL map_virt_addr") {
+        struct uio_map_file mf;
+        setup_map_file(&mf, nullptr, TEST_MEM_SIZE);
+        REQUIRE(uio_device_write(&mf, &addr, &test_value) == -UIO_RET_NULLPTR);
     }
 
     SECTION("Err: access range error") {

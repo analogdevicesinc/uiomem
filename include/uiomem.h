@@ -184,6 +184,7 @@ void uio_device_close(struct uio_map_file *map_f);
  * \param addr [in] Read address
  * \param value [out] Pointer to store read value
  * \return UIO_RET_SUCCESS on success
+ * \return -UIO_RET_NULLPTR \p map_f, \p addr, \p value, or map_f->map_virt_addr is NULL.
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
  * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
@@ -197,6 +198,7 @@ int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsig
  * \param len [in] Length of address range to read
  * \param dst [out] Pointer to store read values
  * \return UIO_RET_SUCCESS on success
+ * \return -UIO_RET_NULLPTR \p map_f, \p addr, \p dst, or map_f->map_virt_addr is NULL.
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr or \p len not 4-byte aligned.
  * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
  */
@@ -209,6 +211,7 @@ int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr,
  * \param addr [in] Write address
  * \param value [in] Pointer to write value
  * \return UIO_RET_SUCCESS on success
+ * \return -UIO_RET_NULLPTR \p map_f, \p addr, \p value, or map_f->map_virt_addr is NULL.
  * \return -UIO_RET_ADDRESS_UNALIGNED \p addr not 4-byte aligned.
  * \return -UIO_RET_WRITE_ERROR Read-back post write didn't match.
  * \return -UIO_RET_ACCESS_RANGE_ERROR \p addr is outside the valid address range.
