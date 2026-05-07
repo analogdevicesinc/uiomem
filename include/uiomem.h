@@ -28,6 +28,7 @@ typedef enum uio_return_type {
 	UIO_RET_SUCCESS = 0,
 	UIO_RET_FILE_NOT_OPENED,
 	UIO_RET_MMAP_FAILED,
+	UIO_RET_NO_MEM,
 	UIO_RET_ADDRESS_UNALIGNED,
 	UIO_RET_WRITE_ERROR,
 	UIO_RET_ACCESS_RANGE_ERROR,
@@ -128,6 +129,7 @@ int uio_device_list(struct uio_device *devices, int len);
  * \param uio  [out] Pointer to store found UIO
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
+ * \return -UIO_RET_NO_MEM Internal allocation failure
  */
 int uio_device_find(char *name, struct uio_device *uio);
 
@@ -138,6 +140,7 @@ int uio_device_find(char *name, struct uio_device *uio);
  * \return Index for UIO device
  * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
  * \return -UIO_RET_EMPTY_STRING String was empty
+ * \return -UIO_RET_NO_MEM Internal allocation failure
  */
 int uio_device_find_idx(char *name);
 
@@ -149,6 +152,7 @@ int uio_device_find_idx(char *name);
  * \param map_idx [out] Pointer to store found UIO map index
  * \return UIO_RET_SUCCESS on success
  * \return -UIO_RET_DEVICE_NOT_FOUND Cannot find a UIO device with \p name
+ * \return -UIO_RET_NO_MEM Internal allocation failure
  */
 int uio_device_find_by_address(unsigned long addr, struct uio_device *uio, unsigned int *map_idx);
 

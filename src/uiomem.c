@@ -321,7 +321,7 @@ int uio_device_find(char *name, struct uio_device *uio) {
 
 	uio_list = malloc(mem_size);
 	if(uio_list == NULL)
-		return -UIO_RET_NULLPTR;
+		return -UIO_RET_NO_MEM;
 
 	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
 	if(cnt == 0) {
@@ -369,7 +369,7 @@ int uio_device_find_by_address(unsigned long addr, struct uio_device *uio,
 
 	uio_list = malloc(mem_size);
 	if(uio_list == NULL)
-		return -UIO_RET_NULLPTR;
+		return -UIO_RET_NO_MEM;
 
 	cnt = uio_device_list(uio_list, UIO_DEVS_MAX);
 	if(cnt == 0) {
@@ -412,9 +412,13 @@ int uio_error_get_string(int ret, char *str, unsigned int len) {
 			err_str = strerror(errno);
 			snprintf(str, len, "could not open file: %s\n", err_str);
 			break;
+		case UIO_RET_NO_MEM:
+			err_str = strerror(errno);
+			snprintf(str, len, "could not allocate memory: %s\n", err_str);
+			break;
 		case UIO_RET_MMAP_FAILED:
 			err_str = strerror(errno);
-			snprintf(str, len, "could map memory: %s\n", err_str);
+			snprintf(str, len, "could not map memory: %s\n", err_str);
 			break;
 		case UIO_RET_FILE_UNAVAILABLE:
 			err_str = strerror(errno);
