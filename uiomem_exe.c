@@ -95,7 +95,7 @@ void print_version() {
 void print_lib_error(int err) {
 	char err_str[UIO_CHAR_ARRAY_SIZE];
 	uio_error_get_string(err, err_str, UIO_CHAR_ARRAY_SIZE);
-	printf("%s", err_str);
+	fprintf(stderr, "%s", err_str);
 }
 
 void print_device(struct uio_device *dev) {
@@ -117,15 +117,15 @@ void print_device_list() {
 
 	dev_list = malloc(mem_size);
 	if(dev_list == NULL) {
-		printf("error: memory allocation failed\n");
-		exit(-UIOMEM_RET_INTERNAL_ERROR);
+		fprintf(stderr, "error: memory allocation failed\n");
+		exit(UIOMEM_RET_INTERNAL_ERROR);
 	}
 	memset(dev_list, '\0', mem_size);
 
 	dev_cnt = uio_device_list(dev_list, UIO_DEVS_MAX);
 	if (dev_cnt < 0) {
-		printf("internal error - please report");
-		exit(-UIOMEM_RET_INTERNAL_ERROR);
+		fprintf(stderr, "internal error - please report\n");
+		exit(UIOMEM_RET_INTERNAL_ERROR);
 	}
 
 	printf("Accessible UIO devices:\n");
@@ -224,7 +224,7 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 		/* Add actions for commands here. */
 		switch (cmd) {
 			case UIOMEM_CMD_UNKNOWN:
-				printf("Unknown command '%s'\n",argv[i]);
+				fprintf(stderr, "Unknown command '%s'\n", argv[i]);
 				return -UIOMEM_RET_UNKNOWN_CMD;
 			case UIOMEM_CMD_HELP:
 				print_help();
@@ -240,26 +240,26 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 				break;
 			case UIOMEM_CMD_DEVICE_INDEX:
 				if(i + 1 >= argc) {
-					printf("error: -f requires a device name argument\n");
-					exit(-UIOMEM_RET_TOO_FEW_ARGS);
+					fprintf(stderr, "error: -f requires a device name argument\n");
+					exit(UIOMEM_RET_TOO_FEW_ARGS);
 				}
 				ret = find_device(argv[++i]);
 				if(ret >= 0) {
 					exit(ret);
 				} else {
-					printf("error: device not found\n");
-					exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+					fprintf(stderr, "error: device not found\n");
+					exit(UIOMEM_RET_DEVICE_NOT_FOUND);
 				}
 			case UIOMEM_CMD_READ_RANGE:
 				if(i + 1 >= argc) {
-					printf("error: -r requires a range argument\n");
-					exit(-UIOMEM_RET_TOO_FEW_ARGS);
+					fprintf(stderr, "error: -r requires a range argument\n");
+					exit(UIOMEM_RET_TOO_FEW_ARGS);
 				}
 				read_range = true;
 				read_range_size = strtoul(argv[++i], NULL, 0);
 				if(read_range_size % 4 != 0) {
-					printf("error: range not 4-byte aligned");
-					exit(-UIOMEM_RET_ADDR_ALIGN);
+					fprintf(stderr, "error: range not 4-byte aligned\n");
+					exit(UIOMEM_RET_ADDR_ALIGN);
 				}
 				break;
 			default:
@@ -271,8 +271,8 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 	}
 
 	if(read_range && print_val_only) {
-		printf("error: incompatible args 'r' and 'p'\n");
-		exit(-UIOMEM_RET_TOO_MANY_ARGS);
+		fprintf(stderr, "error: incompatible args 'r' and 'p'\n");
+		exit(UIOMEM_RET_TOO_MANY_ARGS);
 	}
 
 	return UIOMEM_RET_SUCCESS;
@@ -280,21 +280,21 @@ int parse_args(int argc, char **argv, unsigned int *lower, unsigned int *upper) 
 
 static int check_arg_length(unsigned int start, unsigned int end) {
 	unsigned int args;
-       
+
 	if (start == 0 && end == 0)
 		args = 0;
 	else
 		args = end - start + 1;
 
 	if (args < 1) {
-		printf("error: too few args\n\n");
+		fprintf(stderr, "error: too few args\n\n");
 		print_help();
-		exit(-UIOMEM_RET_TOO_FEW_ARGS);
+		exit(UIOMEM_RET_TOO_FEW_ARGS);
 	}
 	if (args > 4) {
-		printf("error: too many args\n\n");
+		fprintf(stderr, "error: too many args\n\n");
 		print_help();
-		exit(-UIOMEM_RET_TOO_MANY_ARGS);
+		exit(UIOMEM_RET_TOO_MANY_ARGS);
 	}
 
 	return args;
@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
 
 	ret = parse_args(argc, argv, &lower_arg, &upper_arg);
 	if (ret < 0)
-		exit(ret);
+		exit(-ret);  /* parse_args returns negative codes; negate to get positive exit status */
 
 	num_args = check_arg_length(lower_arg, upper_arg);
 	write = num_args % 2 == 0;
@@ -320,21 +320,21 @@ int main(int argc, char **argv) {
 	if (num_args > 2) {
 		uio_idx = strtoul(argv[arg++],NULL,0);
 		if(uio_idx >= UIO_DEVS_MAX){
-			printf("error: exceeds max number of uios (%d)\n", UIO_DEVS_MAX);
-			return -UIOMEM_RET_RANGE_ERROR;
+			fprintf(stderr, "error: exceeds max number of uios (%d)\n", UIO_DEVS_MAX);
+			return UIOMEM_RET_RANGE_ERROR;
 		}
 
 		map_idx = strtoul(argv[arg++],NULL,0);
 		if(map_idx >= UIO_MAPS_MAX){
-			printf("error: exceeds max number of uio maps (%d)\n", UIO_MAPS_MAX);
-			return -UIOMEM_RET_RANGE_ERROR;
+			fprintf(stderr, "error: exceeds max number of uio maps (%d)\n", UIO_MAPS_MAX);
+			return UIOMEM_RET_RANGE_ERROR;
 		}
 	}
 
 	target_addr = strtoul(argv[arg++],NULL,0);
 	if(target_addr % 4 != 0) {
-		printf("error: address 0x%lx must be u32 (4 bytes) aligned.\n", target_addr);
-		exit(-UIOMEM_RET_ADDR_ALIGN);
+		fprintf(stderr, "error: address 0x%lx must be u32 (4 bytes) aligned.\n", target_addr);
+		exit(UIOMEM_RET_ADDR_ALIGN);
 	}
 
 	if(write)
@@ -346,8 +346,8 @@ int main(int argc, char **argv) {
 
 		ret = uio_device_find_by_address(finite_addr, &uio_dev, &map_idx);
 		if (ret < 0) {
-			printf("error: could not find uio device for address: 0x%lx\n", finite_addr);
-			exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+			fprintf(stderr, "error: could not find uio device for address: 0x%lx\n", finite_addr);
+			exit(UIOMEM_RET_DEVICE_NOT_FOUND);
 		}
 
 		target_addr = finite_addr - uio_dev.maps[map_idx].addr - uio_dev.maps[map_idx].offset;
@@ -355,11 +355,11 @@ int main(int argc, char **argv) {
 	} else {
 		ret = uio_device_get(uio_idx, &uio_dev);
 		if (ret == -1) {
-			printf("error: could not find uio device at index: %d\n", uio_idx);
-			exit(-UIOMEM_RET_DEVICE_NOT_FOUND);
+			fprintf(stderr, "error: could not find uio device at index: %d\n", uio_idx);
+			exit(UIOMEM_RET_DEVICE_NOT_FOUND);
 		} else if (ret == -2) {
-			printf("error: could not read from uio device at index: %d\n", uio_idx);
-			exit(-UIOMEM_RET_SYSFS_READ_ERROR);
+			fprintf(stderr, "error: could not read from uio device at index: %d\n", uio_idx);
+			exit(UIOMEM_RET_SYSFS_READ_ERROR);
 		}
 
 		finite_addr = uio_dev.maps[map_idx].addr + uio_dev.maps[map_idx].offset + target_addr;
@@ -367,9 +367,9 @@ int main(int argc, char **argv) {
 
 	if(read_range) {
 		if(read_range_size > uio_dev.maps[map_idx].size) {
-			printf("error: read range is larger than size of map (range: 0x%lx, map: 0x%lx)",
+			fprintf(stderr, "error: read range is larger than size of map (range: 0x%lx, map: 0x%lx)\n",
 				   read_range_size, uio_dev.maps[map_idx].size);
-			exit(-UIOMEM_RET_RANGE_ERROR);
+			exit(UIOMEM_RET_RANGE_ERROR);
 		}
 
 		ret = read_address_range(uio_idx, map_idx, &target_addr);
@@ -380,7 +380,7 @@ int main(int argc, char **argv) {
 		ret = uio_read(uio_idx, map_idx, &target_addr, &value);
 		if (ret) {
 			print_lib_error(ret);
-			exit(-UIOMEM_RET_READ_ERROR);
+			exit(UIOMEM_RET_READ_ERROR);
 		}
 
 		if(!print_val_only)
@@ -390,16 +390,16 @@ int main(int argc, char **argv) {
 	} else {
 		ret = uio_write(uio_idx, map_idx, &target_addr, &value);
 		if (ret == -UIO_RET_WRITE_ERROR) {
-            print_lib_error(ret);
-        } else if (ret) {
 			print_lib_error(ret);
-			exit(-UIOMEM_RET_WRITE_ERROR);
+		} else if (ret) {
+			print_lib_error(ret);
+			exit(UIOMEM_RET_WRITE_ERROR);
 		}
 
 		ret = uio_read(uio_idx, map_idx, &target_addr, &read_back);
 		if (ret) {
 			print_lib_error(ret);
-			exit(-UIOMEM_RET_READ_ERROR);
+			exit(UIOMEM_RET_READ_ERROR);
 		}
 
 		if(!print_val_only) {
@@ -409,6 +409,6 @@ int main(int argc, char **argv) {
 			printf("0x%x\n", read_back);
 	}
 
-    return ret;
+	return ret;
 }
 
