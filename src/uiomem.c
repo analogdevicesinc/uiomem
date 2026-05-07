@@ -46,6 +46,13 @@ int uio_get_var(char *dir_path, char *var_name, char *dest) {
 
 	fclose(fd);
 
+	/* Strip trailing whitespace/newlines left by fgets() when reading sysfs files */
+	{
+		size_t len = strlen(dest);
+		while(len > 0 && (dest[len - 1] == '\n' || dest[len - 1] == '\r' || dest[len - 1] == ' ' || dest[len - 1] == '\t'))
+			dest[--len] = '\0';
+	}
+
 	return UIO_RET_SUCCESS;
 }
 

@@ -101,9 +101,9 @@ void print_lib_error(int err) {
 void print_device(struct uio_device *dev) {
 	int i;
 
-	printf("\tuio%d: name: %s", dev->idx, dev->name);
+	printf("\tuio%d: name: %s\n", dev->idx, dev->name);
 	for (i = 0; i < dev->no_maps; ++i) {
-		printf("\t\tmap%i name: %s", i, dev->maps[i].name);
+		printf("\t\tmap%i name: %s\n", i, dev->maps[i].name);
 		printf("\t\tmap%i addr: 0x%08lx\n", i, dev->maps[i].addr);
 		printf("\t\tmap%i size: 0x%08lx\n", i, dev->maps[i].size);
 		printf("\t\tmap%i offs: 0x%08lx\n", i, dev->maps[i].offset);
