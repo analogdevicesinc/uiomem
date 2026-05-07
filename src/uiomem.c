@@ -214,7 +214,7 @@ int uio_device_read(struct uio_map_file *map_f, const unsigned long *addr, unsig
 int uio_device_read_range(struct uio_map_file *map_f, const unsigned long *addr, unsigned long len, unsigned int *dst) {
 	volatile unsigned int *read_addr;
 	unsigned long eff_addr;
-	int i;
+	unsigned long i;
 
 	if(*addr % 4 != 0 || len % 4 != 0)
 		return -UIO_RET_ADDRESS_UNALIGNED;
